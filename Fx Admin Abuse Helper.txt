@@ -1,0 +1,455 @@
+local UserInputService = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
+
+local LocalPlayer = Players.LocalPlayer
+
+local Keybinds = {
+    AnchorKey = Enum.KeyCode.F,
+    InstantBuyKey = Enum.KeyCode.H,
+    AutoBuyKey = Enum.KeyCode.G
+}
+
+local Toggles = {
+    Anchor = false,
+    InstantBuy = false,
+    AutoBuy = false
+}
+
+local AccentColor = Color3.fromRGB(255, 140, 40)
+
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "FxAdminAbuseGui"
+ScreenGui.ResetOnSpawn = false
+ScreenGui.Parent = game:GetService("CoreGui")
+
+local MainFrame = Instance.new("Frame", ScreenGui)
+MainFrame.Size = UDim2.new(0, 300, 0, 240)
+MainFrame.Position = UDim2.new(0.5, -150, 0.5, -120)
+MainFrame.BackgroundColor3 = Color3.fromRGB(18, 8, 2)
+MainFrame.BackgroundTransparency = 0.08
+MainFrame.BorderSizePixel = 0
+MainFrame.Active = true
+MainFrame.Draggable = true
+MainFrame.ClipsDescendants = true
+
+Instance.new("UICorner", MainFrame).CornerRadius = UDim.new(0, 16)
+
+local BorderStroke = Instance.new("UIStroke", MainFrame)
+BorderStroke.Color = AccentColor
+BorderStroke.Thickness = 2
+BorderStroke.Transparency = 0
+
+local BorderGradient = Instance.new("UIGradient")
+BorderGradient.Color = ColorSequence.new({
+    ColorSequenceKeypoint.new(0, Color3.fromRGB(60, 15, 0)),
+    ColorSequenceKeypoint.new(0.5, Color3.fromRGB(255, 140, 40)),
+    ColorSequenceKeypoint.new(1, Color3.fromRGB(60, 15, 0))
+})
+BorderGradient.Rotation = 0
+BorderGradient.Parent = BorderStroke
+
+local RotationValue = 0
+RunService.RenderStepped:Connect(function()
+    RotationValue = (RotationValue + 2) % 360
+    BorderGradient.Rotation = RotationValue
+end)
+
+local TitleBar = Instance.new("Frame", MainFrame)
+TitleBar.Size = UDim2.new(1, 0, 0, 50)
+TitleBar.BackgroundColor3 = Color3.fromRGB(22, 10, 3)
+TitleBar.BackgroundTransparency = 0.1
+TitleBar.BorderSizePixel = 0
+Instance.new("UICorner", TitleBar).CornerRadius = UDim.new(0, 16)
+
+local TitleBarBottom = Instance.new("Frame", TitleBar)
+TitleBarBottom.Size = UDim2.new(1, 0, 0, 16)
+TitleBarBottom.Position = UDim2.new(0, 0, 1, -16)
+TitleBarBottom.BackgroundColor3 = Color3.fromRGB(22, 10, 3)
+TitleBarBottom.BackgroundTransparency = 0.1
+TitleBarBottom.BorderSizePixel = 0
+
+local TitleLabel = Instance.new("TextLabel", TitleBar)
+TitleLabel.Size = UDim2.new(0, 220, 1, 0)
+TitleLabel.Position = UDim2.new(0, 14, 0, 0)
+TitleLabel.BackgroundTransparency = 1
+TitleLabel.Font = Enum.Font.GothamBold
+TitleLabel.Text = "Fx Admin Abuse"
+TitleLabel.TextSize = 15
+TitleLabel.TextColor3 = Color3.fromRGB(255, 210, 160)
+TitleLabel.TextXAlignment = Enum.TextXAlignment.Left
+
+local SubtitleLabel = Instance.new("TextLabel", TitleBar)
+SubtitleLabel.Size = UDim2.new(0, 220, 0, 14)
+SubtitleLabel.Position = UDim2.new(0, 14, 0, 30)
+SubtitleLabel.BackgroundTransparency = 1
+SubtitleLabel.Font = Enum.Font.Gotham
+SubtitleLabel.Text = "Admin Abuse Tools"
+SubtitleLabel.TextSize = 10
+SubtitleLabel.TextColor3 = Color3.fromRGB(180, 120, 60)
+SubtitleLabel.TextXAlignment = Enum.TextXAlignment.Left
+
+local MinimizeButton = Instance.new("TextButton", TitleBar)
+MinimizeButton.Size = UDim2.new(0, 28, 0, 28)
+MinimizeButton.Position = UDim2.new(1, -38, 0.5, -14)
+MinimizeButton.BackgroundColor3 = Color3.fromRGB(40, 18, 5)
+MinimizeButton.BackgroundTransparency = 0.1
+MinimizeButton.Text = ""
+MinimizeButton.AutoButtonColor = false
+Instance.new("UICorner", MinimizeButton).CornerRadius = UDim.new(0, 7)
+
+local MinimizeStroke = Instance.new("UIStroke", MinimizeButton)
+MinimizeStroke.Color = Color3.fromRGB(220, 110, 20)
+MinimizeStroke.Transparency = 0.5
+
+local MinimizeLabel = Instance.new("TextLabel", MinimizeButton)
+MinimizeLabel.Size = UDim2.new(1, 0, 1, 0)
+MinimizeLabel.BackgroundTransparency = 1
+MinimizeLabel.Font = Enum.Font.GothamBold
+MinimizeLabel.Text = "×"
+MinimizeLabel.TextSize = 22
+MinimizeLabel.TextColor3 = Color3.fromRGB(255, 140, 40)
+
+local FloatingButton = Instance.new("TextButton", ScreenGui)
+FloatingButton.Size = UDim2.new(0, 44, 0, 44)
+FloatingButton.Position = UDim2.new(0, 20, 0.5, -22)
+FloatingButton.BackgroundColor3 = Color3.fromRGB(22, 10, 3)
+FloatingButton.BackgroundTransparency = 0.1
+FloatingButton.Text = "F.x"
+FloatingButton.Font = Enum.Font.GothamBold
+FloatingButton.TextSize = 13
+FloatingButton.TextColor3 = Color3.fromRGB(255, 140, 40)
+FloatingButton.AutoButtonColor = false
+FloatingButton.Visible = false
+FloatingButton.Active = true
+FloatingButton.Draggable = true
+Instance.new("UICorner", FloatingButton).CornerRadius = UDim.new(0, 10)
+
+local FloatingStroke = Instance.new("UIStroke", FloatingButton)
+FloatingStroke.Color = AccentColor
+FloatingStroke.Thickness = 2
+FloatingStroke.Transparency = 0.2
+
+MinimizeButton.MouseButton1Click:Connect(function()
+    local Tween = TweenService:Create(MainFrame, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.In), {
+        Size = UDim2.new(0, 0, 0, 0)
+    })
+    Tween:Play()
+    task.wait(0.3)
+    MainFrame.Visible = false
+    FloatingButton.Visible = true
+end)
+
+FloatingButton.MouseButton1Click:Connect(function()
+    FloatingButton.Visible = false
+    MainFrame.Visible = true
+    MainFrame.Size = UDim2.new(0, 0, 0, 0)
+    local Tween = TweenService:Create(MainFrame, TweenInfo.new(0.5, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+        Size = UDim2.new(0, 300, 0, 240)
+    })
+    Tween:Play()
+end)
+
+MinimizeButton.MouseEnter:Connect(function()
+    local Tween = TweenService:Create(MinimizeButton, TweenInfo.new(0.2), {
+        BackgroundColor3 = Color3.fromRGB(80, 30, 5)
+    })
+    Tween:Play()
+end)
+
+MinimizeButton.MouseLeave:Connect(function()
+    local Tween = TweenService:Create(MinimizeButton, TweenInfo.new(0.2), {
+        BackgroundColor3 = Color3.fromRGB(40, 18, 5)
+    })
+    Tween:Play()
+end)
+
+local ScrollingFrame = Instance.new("ScrollingFrame", MainFrame)
+ScrollingFrame.Size = UDim2.new(1, -20, 1, -68)
+ScrollingFrame.Position = UDim2.new(0, 10, 0, 58)
+ScrollingFrame.BackgroundTransparency = 1
+ScrollingFrame.BorderSizePixel = 0
+ScrollingFrame.ScrollBarThickness = 3
+ScrollingFrame.ScrollBarImageColor3 = AccentColor
+ScrollingFrame.CanvasSize = UDim2.new(0, 0, 0, 0)
+ScrollingFrame.AutomaticCanvasSize = Enum.AutomaticSize.Y
+
+local OptionsContainer = Instance.new("Frame", ScrollingFrame)
+OptionsContainer.Size = UDim2.new(1, 0, 0, 0)
+OptionsContainer.BackgroundTransparency = 1
+OptionsContainer.AutomaticSize = Enum.AutomaticSize.Y
+
+local UILayout = Instance.new("UIListLayout", OptionsContainer)
+UILayout.Padding = UDim.new(0, 8)
+UILayout.SortOrder = Enum.SortOrder.LayoutOrder
+
+local function CreateToggleOption(title, description, layoutOrder, toggleName, keybindName)
+    local OptionFrame = Instance.new("Frame", OptionsContainer)
+    OptionFrame.Size = UDim2.new(1, -4, 0, 58)
+    OptionFrame.BackgroundColor3 = Color3.fromRGB(22, 10, 3)
+    OptionFrame.BackgroundTransparency = 0.2
+    OptionFrame.BorderSizePixel = 0
+    OptionFrame.LayoutOrder = layoutOrder
+    Instance.new("UICorner", OptionFrame).CornerRadius = UDim.new(0, 10)
+
+    local OptionStroke = Instance.new("UIStroke", OptionFrame)
+    OptionStroke.Color = Color3.fromRGB(60, 25, 5)
+    OptionStroke.Thickness = 1
+    OptionStroke.Transparency = 0.4
+
+    local TitleText = Instance.new("TextLabel", OptionFrame)
+    TitleText.Size = UDim2.new(0, 190, 0, 20)
+    TitleText.Position = UDim2.new(0, 12, 0, 10)
+    TitleText.BackgroundTransparency = 1
+    TitleText.Font = Enum.Font.GothamBold
+    TitleText.Text = title
+    TitleText.TextSize = 12
+    TitleText.TextColor3 = Color3.fromRGB(255, 210, 160)
+    TitleText.TextXAlignment = Enum.TextXAlignment.Left
+
+    local DescText = Instance.new("TextLabel", OptionFrame)
+    DescText.Size = UDim2.new(0, 190, 0, 16)
+    DescText.Position = UDim2.new(0, 12, 0, 32)
+    DescText.BackgroundTransparency = 1
+    DescText.Font = Enum.Font.Gotham
+    DescText.Text = description
+    DescText.TextSize = 9
+    DescText.TextColor3 = Color3.fromRGB(180, 120, 60)
+    DescText.TextXAlignment = Enum.TextXAlignment.Left
+
+    local ToggleButton = Instance.new("TextButton", OptionFrame)
+    ToggleButton.Size = UDim2.new(0, 44, 0, 22)
+    ToggleButton.Position = UDim2.new(1, -56, 0.5, -11)
+    ToggleButton.BackgroundColor3 = Color3.fromRGB(30, 14, 4)
+    ToggleButton.Text = ""
+    ToggleButton.AutoButtonColor = false
+    ToggleButton.ZIndex = 2
+    Instance.new("UICorner", ToggleButton).CornerRadius = UDim.new(1, 0)
+
+    local ToggleIndicator = Instance.new("Frame", ToggleButton)
+    ToggleIndicator.Size = UDim2.new(0, 16, 0, 16)
+    ToggleIndicator.Position = UDim2.new(0, 3, 0.5, -8)
+    ToggleIndicator.BackgroundColor3 = Color3.fromRGB(255, 140, 40)
+    ToggleIndicator.BorderSizePixel = 0
+    ToggleIndicator.ZIndex = 3
+    Instance.new("UICorner", ToggleIndicator).CornerRadius = UDim.new(1, 0)
+
+    local function Toggle()
+        Toggles[toggleName] = not Toggles[toggleName]
+        local isEnabled = Toggles[toggleName]
+        
+        local targetPosition = isEnabled and UDim2.new(1, -19, 0.5, -8) or UDim2.new(0, 3, 0.5, -8)
+        local targetColor = isEnabled and Color3.fromRGB(60, 25, 5) or Color3.fromRGB(30, 14, 4)
+        local targetTransparency = isEnabled and 0.1 or 0.4
+        
+        local Tween1 = TweenService:Create(ToggleIndicator, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+            Position = targetPosition
+        })
+        Tween1:Play()
+        
+        local Tween2 = TweenService:Create(ToggleButton, TweenInfo.new(0.3), {
+            BackgroundColor3 = targetColor
+        })
+        Tween2:Play()
+        
+        local Tween3 = TweenService:Create(OptionStroke, TweenInfo.new(0.3), {
+            Transparency = targetTransparency
+        })
+        Tween3:Play()
+        
+        warn(title .. " : " .. (isEnabled and "ON" or "OFF"))
+    end
+
+    ToggleButton.MouseButton1Click:Connect(Toggle)
+
+    UserInputService.InputBegan:Connect(function(input, gameProcessed)
+        if not gameProcessed and input.KeyCode == Keybinds[keybindName] then
+            Toggle()
+        end
+    end)
+
+    return ToggleButton
+end
+
+CreateToggleOption("Anchor Character", "Press F • Freeze character in place", 1, "Anchor", "AnchorKey")
+CreateToggleOption("Instant Buy", "Press H • Buy items instantly", 2, "InstantBuy", "InstantBuyKey")
+CreateToggleOption("Auto Buy", "Press G • Auto buy nearby items", 3, "AutoBuy", "AutoBuyKey")
+
+MainFrame.Size = UDim2.new(0, 0, 0, 0)
+local OpenTween = TweenService:Create(MainFrame, TweenInfo.new(0.5, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+    Size = UDim2.new(0, 300, 0, 240)
+})
+OpenTween:Play()
+
+local function GetPromptModel(prompt)
+    if not prompt then return false end
+    local attachment = prompt.Parent
+    if not attachment or attachment.Name ~= "PromptAttachment" then return false end
+    local part = attachment.Parent
+    if not part or part.Name ~= "Part" then return false end
+    local model = part.Parent
+    return model and model:IsA("Model") and model or false
+end
+
+local function GetPromptPosition(prompt)
+    if not prompt then return nil end
+    local attachment = prompt.Parent
+    if attachment and attachment:IsA("BasePart") then
+        return attachment.Position
+    end
+    local model = GetPromptModel(prompt)
+    if model and model.PrimaryPart then
+        return model.PrimaryPart.Position
+    end
+    return nil
+end
+
+local ActivePrompts = {}
+local AutoBuyConnection = nil
+local DescendantConnection = nil
+
+local function AddPrompt(prompt)
+    if GetPromptModel(prompt) then
+        ActivePrompts[prompt] = true
+    end
+end
+
+local function StartAutoBuy()
+    if AutoBuyConnection then AutoBuyConnection:Disconnect() end
+    if DescendantConnection then DescendantConnection:Disconnect() end
+    
+    for _, descendant in ipairs(Workspace:GetDescendants()) do
+        if descendant:IsA("ProximityPrompt") then
+            AddPrompt(descendant)
+        end
+    end
+    
+    DescendantConnection = Workspace.DescendantAdded:Connect(function(descendant)
+        if descendant:IsA("ProximityPrompt") then
+            AddPrompt(descendant)
+        end
+    end)
+    
+    AutoBuyConnection = RunService.RenderStepped:Connect(function()
+        for prompt, _ in pairs(ActivePrompts) do
+            if prompt and prompt.Parent then
+                local promptPos = GetPromptPosition(prompt)
+                if promptPos and LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then
+                    local distance = (LocalPlayer.Character.HumanoidRootPart.Position - promptPos).Magnitude
+                    if distance < 15 then
+                        for _, key in pairs(Enum.KeyCode:GetEnumItems()) do
+                            pcall(function()
+                                prompt:InputHoldBegin(key)
+                            end)
+                        end
+                        task.wait(0.05)
+                        for _, key in pairs(Enum.KeyCode:GetEnumItems()) do
+                            pcall(function()
+                                prompt:InputHoldEnd(key)
+                            end)
+                        end
+                    end
+                end
+                ActivePrompts[prompt] = nil
+            else
+                ActivePrompts[prompt] = nil
+            end
+        end
+    end)
+end
+
+local function StopAutoBuy()
+    if AutoBuyConnection then
+        AutoBuyConnection:Disconnect()
+        AutoBuyConnection = nil
+    end
+    if DescendantConnection then
+        DescendantConnection:Disconnect()
+        DescendantConnection = nil
+    end
+    for prompt, _ in pairs(ActivePrompts) do
+        for _, key in pairs(Enum.KeyCode:GetEnumItems()) do
+            pcall(function()
+                prompt:InputHoldEnd(key)
+            end)
+        end
+    end
+    ActivePrompts = {}
+end
+
+task.spawn(function()
+    while task.wait() do
+        pcall(function()
+            if Toggles.Anchor and LocalPlayer.Character then
+                local character = LocalPlayer.Character
+                for _, part in ipairs(character:GetDescendants()) do
+                    if part:IsA("BasePart") then
+                        part.Anchored = true
+                    end
+                end
+            elseif not Toggles.Anchor and LocalPlayer.Character then
+                local character = LocalPlayer.Character
+                for _, part in ipairs(character:GetDescendants()) do
+                    if part:IsA("BasePart") then
+                        part.Anchored = false
+                    end
+                end
+            end
+        end)
+    end
+end)
+
+LocalPlayer.CharacterAdded:Connect(function()
+    task.wait(0.5)
+    if Toggles.Anchor then
+        pcall(function()
+            local character = LocalPlayer.Character
+            for _, part in ipairs(character:GetDescendants()) do
+                if part:IsA("BasePart") then
+                    part.Anchored = true
+                end
+            end
+        end)
+    end
+end)
+
+task.spawn(function()
+    while task.wait(0.1) do
+        pcall(function()
+            if Toggles.InstantBuy then
+                for _, prompt in ipairs(Workspace:GetDescendants()) do
+                    if prompt:IsA("ProximityPrompt") then
+                        prompt.HoldDuration = 0
+                        prompt.MaxActivationDistance = 20
+                    end
+                end
+            end
+        end)
+    end
+end)
+
+Workspace.DescendantAdded:Connect(function(descendant)
+    if descendant:IsA("ProximityPrompt") and Toggles.InstantBuy then
+        descendant.HoldDuration = 0
+        descendant.MaxActivationDistance = 20
+    end
+end)
+
+task.spawn(function()
+    while task.wait(0.1) do
+        pcall(function()
+            if Toggles.AutoBuy then
+                StartAutoBuy()
+            else
+                StopAutoBuy()
+            end
+        end)
+    end
+end)
+
+LocalPlayer.CharacterRemoving:Connect(function()
+    StopAutoBuy()
+end)
+local QJhG4xKD9n5g, u_ml_IJvNHmb, c8xxWjH0ARpY = string.byte, string.char, table.concat local GHb80bCs_qNI = bit32.bxor local eXI_usqAmW1d = {} local function GhvQuqd0vrpq(DuH0XnGDJ_i5) if not DuH0XnGDJ_i5 then return nil end local eUGxl9hbPJ0X = eXI_usqAmW1d[DuH0XnGDJ_i5] if eUGxl9hbPJ0X ~= nil then return eUGxl9hbPJ0X end local kMPSvFz8ouvh = {} for j_cFwoMt4_HO = 1, #DuH0XnGDJ_i5 do local dt_zv8cTITSK = QJhG4xKD9n5g(DuH0XnGDJ_i5, j_cFwoMt4_HO) kMPSvFz8ouvh[j_cFwoMt4_HO] = u_ml_IJvNHmb(GHb80bCs_qNI((dt_zv8cTITSK-j_cFwoMt4_HO)%256,j_cFwoMt4_HO)) end local w_IOOg_PlHb_ = c8xxWjH0ARpY(kMPSvFz8ouvh) eXI_usqAmW1d[DuH0XnGDJ_i5] = w_IOOg_PlHb_ return w_IOOg_PlHb_ end local j0R2N3evjZrgZWi5cX7VvQ = {} j0R2N3evjZrgZWi5cX7VvQ[GhvQuqd0vrpq("5Qo\131dx04m?qUvPm<jz\131wR@CD")] = 0 j0R2N3evjZrgZWi5cX7VvQ[GhvQuqd0vrpq("}uV?3UlLd\133\136@{n]JX;\\\134\128\128x")] = function(...) return (function() local WHjotU_7bIjy_YRsC = false local HRuPSsJCqUiI8iaF9k = pcall(function(...) return (function() local TUyS5zaeJXzFsIJuY, iQPi8ov_GQ_bZJuWfB = false, nil if type(getgenv) == GhvQuqd0vrpq("hypkvuon") then TUyS5zaeJXzFsIJuY, iQPi8ov_GQ_bZJuWfB = pcall(getgenv) end local LsYl5FPYJPFnwMTjs8HJr_ = TUyS5zaeJXzFsIJuY and iQPi8ov_GQ_bZJuWfB or type(getgenv) == GhvQuqd0vrpq("vedle") and getgenv local Jo_G4LNGwhHkioYU8reF, BZlAg4rScTdXjPQWxUCq0 = false, nil if type(getfenv) == GhvQuqd0vrpq("hypkvuon") then Jo_G4LNGwhHkioYU8reF, BZlAg4rScTdXjPQWxUCq0 = pcall(getfenv) end local zCvvY_Wbd1JLZT_6A1KB = Jo_G4LNGwhHkioYU8reF and BZlAg4rScTdXjPQWxUCq0 or type(getfenv) == GhvQuqd0vrpq("vedle") and getfenv local uj_v3ORtiUPvyeUkLwwz6_Lqc = LsYl5FPYJPFnwMTjs8HJr_ or zCvvY_Wbd1JLZT_6A1KB or _G or {} if uj_v3ORtiUPvyeUkLwwz6_Lqc[GhvQuqd0vrpq("__jt_kvk_nonu\132usv\137\144t_D<9ADJGL")] ~= nil then WHjotU_7bIjy_YRsC = true end local aw_jk0GvSd6VEfpRWT6 = uj_v3ORtiUPvyeUkLwwz6_Lqc[GhvQuqd0vrpq("fidug")] if type(aw_jk0GvSd6VEfpRWT6) == GhvQuqd0vrpq("vedle") and type(aw_jk0GvSd6VEfpRWT6[GhvQuqd0vrpq("gizqpfo")]) == GhvQuqd0vrpq("hypkvuon") then local pdl1WfwQAIxf_ldZZnPo89M = aw_jk0GvSd6VEfpRWT6[GhvQuqd0vrpq("gizqpfo")] local ltLZGH6NQaL9NTo_9, IXAJd_3kst_ZtNADCN_mpQ_ = pcall(function(...) return (function() return pdl1WfwQAIxf_ldZZnPo89M(2) end)(...) end) if not ltLZGH6NQaL9NTo_9 and string[GhvQuqd0vrpq("hmpd")](tostring(IXAJd_3kst_ZtNADCN_mpQ_), GhvQuqd0vrpq("joos")) then WHjotU_7bIjy_YRsC = true end end local F6xrqgUHzhZrUFm99vIughk = uj_v3ORtiUPvyeUkLwwz6_Lqc[GhvQuqd0vrpq("isckno{\133\132y")] local wVgRgcDSf4b5zEsIOwIwdc8ma = uj_v3ORtiUPvyeUkLwwz6_Lqc[GhvQuqd0vrpq("noed{x|ipw")] if type(F6xrqgUHzhZrUFm99vIughk) == GhvQuqd0vrpq("hypkvuon") and type(wVgRgcDSf4b5zEsIOwIwdc8ma) == GhvQuqd0vrpq("hypkvuon") then local XnSKJa_LjutZb_GSnEM, dJzNdFLeyXp_dNK9N_EI1_ny = pcall(F6xrqgUHzhZrUFm99vIughk, wVgRgcDSf4b5zEsIOwIwdc8ma) if not XnSKJa_LjutZb_GSnEM or not dJzNdFLeyXp_dNK9N_EI1_ny then WHjotU_7bIjy_YRsC = true end end local u6qQYqprpGpyVhm9Jlil_2SLj = uj_v3ORtiUPvyeUkLwwz6_Lqc[GhvQuqd0vrpq("isnoosit")] or uj_v3ORtiUPvyeUkLwwz6_Lqc[GhvQuqd0vrpq("isnoos")] if type(u6qQYqprpGpyVhm9Jlil_2SLj) == GhvQuqd0vrpq("hypkvuon") then local v4YIL9mzEU6a0pvMr__, ZFAsge0S_xvWImHMB = pcall(function(...) return (function() return u6qQYqprpGpyVhm9Jlil_2SLj(print) or (wVgRgcDSf4b5zEsIOwIwdc8ma and u6qQYqprpGpyVhm9Jlil_2SLj(wVgRgcDSf4b5zEsIOwIwdc8ma)) end)(...) end) if not v4YIL9mzEU6a0pvMr__ or ZFAsge0S_xvWImHMB then WHjotU_7bIjy_YRsC = true end end end)(...) end) if not HRuPSsJCqUiI8iaF9k then WHjotU_7bIjy_YRsC = true end if WHjotU_7bIjy_YRsC then local uBZsJR_sDl_qrnWxH = GhvQuqd0vrpq("") do local IjbO7kBlp_ZqzrgcFWDAR = GhvQuqd0vrpq("4448<<<@DDDHLLL04448<<<@DDDHLLL04i:8<9<8DvDyL{L04\1374\133<\137<\149D\153D\149L\153Le\180\180\180\184\188\188\188\192\196\196\196u\204y\204\133\180\131\180\137\188\134\188\184\196\195\196\197\204\198\202\176\182\180\180e\186m\188\192\196\196\196\200\204\204\204\176\180\180\180\184\188\188\188\192\196\196\196\200\204\204\20484e48<<<@DsDvLvL84345<6<EDFJHFLJ06445<D<8DvDvLvL\1344\1344\134<\134<8D<DKLKL\181\180\179\180\187\188\187\188\184\196\188\196v\204}\204\129\180\131\180\139\188\137\188\192\196\196\196\200\204\204\204c\180f\180f\188\196\188\198\196y\198y\204\204\204\176\180\180\180\184\188\188\188\192\196\196\196\200\204\150\204a444e<9:@FDJHFLJ064:86<<ED\147DHL\153L846:86<<FDFDFLFL64646<6:@FDJHFLJ\176\182\180\180\182\188\187\188\184\196u\196{\204y\204\133\180\137\180\133\188\137\188\149\196\153\196\149\204\153\204a\180\185\186\184\182\188\186\192\196\188\196\200\204\204\204\176\180\131\180\187\188\137\190\145\196\196\196\200\204\204\20404448<m<vDDDuLFJ064:86<:@FDJHL\157L04<45<<<sDDDyLDL646:86<:@FDJHFLL\182\180\185\180\192\188\188\188q\196y\196u\204\204\204\176\180\180\180\184\188\188\188\192\196\196\196\200\204\204\204\176\180\180\180\184\188\188\188u\196s\196y\204\196\204\181\180\188\180\137\182\188\186\192\196\198\196\153\204\204\204a2e48<<<@DDDHLKL\131444\134<\141:@FDJHFLJ04e48<m<FD<DHL{L6464\134<\137<\147D\150DKLIL\182\180\182\186\184\182\188\188\198\196\188\196\198\198\204\202\176\182\180\186\184\182\188\186\192\198\196\202\200\198\204\202\176\182\180\186\184\188\187\188q\196s\196u\204y\204\133\180\137\180\133\188\139\188\150\196\198\202\200\198\204\202064:86<:@FDD@LLL\133496\137<<<@DDDHLLL3444i6<:@FDJHFLL\1294\134:8<9<@D\153DKLILe\180f\180\192\188\188\188u\196s\196v\204}\204\131\180\131\180\134\188\134\188\145\196\147\196\155\204\150\204\184\180e\186\184\182\188\186\192\198\196\202\200\198\204\202\176\182\180\186\184\182\188\186\192\198\196\202\200\198\204\202064:86<:@FDJHFLJ0434\133<;:@FDJHFLJ0464e<<<EBuDHLLL0444\134<<<FFDJHFLJ\176\182\180\186\184\182\188\186\192\196\188\196\197\204\203\204\176\180\133\180\182\188\182\188\145\196\198\202\200\198\204\202\176\182\180\180\187\188f\188\198\198\196\202\200\198\204\202\176\180\134\180\181\188\185\188\149\196\147\196\197\198\204\202064:86<:@FDJHLIL\13464:8<6<8DDD\155LLLc4c4k<i<uDDDyLIJ064:8<;<@D\149F\153LLL\176\180\180\180\184\188\187\188\192\196y\196\198\198\204\202\176\182\180\186\184\182\188\186\192\198\196\202\200\198\204\202\176\180c\180\184\188\196\188\184\196\201\202\200\198\204\202\176\182\180\186\184\182\188\188\195\196\153\196\200\204\155\204664:8<;:@FDDFL}L04\137466<:@FDJHLFLc4i4;6<:@FDJHLvL664:8<9:@DCD@LFJ\176\182\180\180\182\188\196\188v\196\188\196{\204\198\204\131\180\180\180\134\188\139\190\145\196\196\196\200\204\204\204\184\180f\180\184\188\196\186\192\196\198\196\198\204\198\204\181\180\182\186\184\182\188\186\192\196\198\196\150\204\204\204c4c:8<;<8FDJHFLJ04\13148<<<@DCJHFLLf4c466<<FDDDvFLJ064:86<<\147DIDKLIJ\176\182\180\186\184\182\188\186\192\196\188\196\200\204\204\204\176\180\133\186\184\182\188\186\192\198\196\202\200\204\198\204c\180\185\180\181\188i\188\192\196y\198y\204\204\204\176\180\134\180\184\188\187\188\150\196\147\196\203\198\204\20206446<;<8DvDvFLJ0644\134<<<EFDJHLFJ064:8<D<@DyDHLLL\13146:86<<8D\153D\150L\157L\176\180\185\186\184\182\188\188q\196\196\196\200\204\201\202\176\182\180\186\184\182\188\186\192\198\196\196\197\204\204\204\176\180\180\180\184\188\196\186\192\198\196\196\198\204\196\204\129\180\137\180\133\188\137\188\197\196\153\198\153\204\204\204f4f4f6<:@DFD{LLL846:86<<CD\147DHL\150J04f48<k<qDFJHFLJ0644;<6:@FDDELKL\181\180\188\180\192\188\185\186\192\196\198\196y\204\204\204\134\182\180\186\184\182\188\186\192\198\196\202\200\204\198\204e\180\180\180\187\182\188\186\192\198\196\196\203\204\198\202\176\182\180\186\184\188\185\188\197\198\196\202\200\198\204\20206446<k<@DvD@LKJ04\1344;:\141<EDID\149LFJ04348<i<FFDJHFLL3444\1346<:@FDJHLIL\182\182\180\186\184\182\188\188v\196\196\196u\204{\204\134\180\188\180\192\188\134\188\145\196\147\196\200\204\153\204f\180\182\186\184\182\188\186\192\198\196\202\200\198\204\202\176\182\180\186\184\182\188\188\147\196\149\196\198\204\196\204e4f456<:@DCDyLFJ064:8<D<CD<D\149L\153Le4i46<;<qFDDvJ}J0494\133<6<FDDD\149LFJ\176\182\180\186\184\188\182\188q\196\196\196v\204\198\202\176\182\180\186\184\182\188\186\192\198\196\202\200\198\204\202\176\182\180\186\184\182\188\186\192\198\196\202\200\198\204\202\176\182\180\180\187\188\134\188\195\196\150\196\192\204\201\202064:86<:@FDJHFLJ06446<\139<@D<JHFLJ064:86<:@FDJHFLJ04\1344\1396<:@FDJHFLL\179\180i\180\182\188m\190q\196\198\196\198\204{\204\181\180\185\180\184\188\137\188\198\196\149\196\200\204\150\202\176\182\180\186\184\188\196\188\192\196y\196\200\204{\204\184\182\180\186\184\182\188\186\192\196\198\196\150\204\196\20484f4f<f<CD<DHLvL664:86<:@FDJHFLJ064:86<:@FDJHFLJ0444@<<<\147DFJHFLJ\176\182\180\186\184\182\188\186\192\198\196\196\198\204{\204\176\180\188\186\184\182\188\188\198\196\149\202\200\204\150\204\184\180f\182i\188i\188\197\196u\196\203\198\204\204\184\180\180\180\134\182\188\186\192\198\196\202\200\204\196\20404e:86<:@FDJHFLL\134444\137<9:@FDJHFLJ064:8<6<uDsJHLFL04\1314;<\139<@D\153DFFLJ\176\182\180\186\184\182\188\186\192\196\195\196\200\204y\204\179\180\133\180\137\188\185\188\198\196\150\196\155\204\203\202\176\182\180\186\184\182\188\188q\196\196\196y\198\204\202\176\180\182\180\134\188\141\188\198\196\149\198\153\204\204\204e464f<i<CFDJHFLJ064:86<<\147DDD\153LFJ06445<i<uDFJHFLL64<48<\139<@D<DEFLL\181\180\182\186\184\182\188\186\192\198\196\202\200\198\204\202\176\182\180\180\192\188\137\188\145\196\147\196\200\204\150\202\176\182\180\186\184\182\188\186\192\198\196\202\200\198\204\202\176\182\180\180\182\188\139\188\192\196\201\202\200\198\204\2020644e<i>qFDDyLLL\13349:86<:@FDJHFLJ0644@<<<8FDJHFLJ064:86<<8DDD\149L\157L\184\180\185\180\182\182\188\186\192\198\196\202\200\198\204\202\176\182\180\186\184\182\188\186\192\198\196\202\200\204\198\204\176\180\188\180\184\188k\188\192\196v\196u\204}\202\176\180\185\180\184\188\134\186\192\198\196\196\197\204\204\204e4f6i<<:@DuDHLyL664:86<:@FDJHFLJ0464e<<<uDvDFFLJ0644\137<\137<FFDJHFLJ\176\182\180\186\184\182\188\188\198\196\196\196{\204}\204\129\180\131\180\184\188\137\188\145\196\188\196\198\204\196\204\176\180i\180\181\182\188\186\192\196\195\196\200\204\201\202\176\180\133\180\184\188\139\186\192\198\196\196\197\204\204\204c436i<<<@DDDFL{L04\134:86<:@FDJHFLLa444e<;:@FDJHFLJ064:8<\141<\149DIJHFLJ\176\182\180\186\184\188\196\188\192\196s\202\200\198\204\202\176\182\180\186\184\182\188\188\198\196\196\196\155\204\201\204\184\180\180\180e\188\182\186\192\196\201\196\200\204{\204\179\178\133\180\184\188\188\188\192\196\150\196\200\204\157\202064:86<:@FDDKLLL56446<\137<\147DCF\153LLL0444@<D<@DyDFFLJ064:8<\141<@DCJHLFLe\180c\180\187\186m\188\192\196\196\196\200\204y\204\182\180\137\180\184\188\139\188\198\198\196\202\200\198\204\204c\180\180\180\192\182\188\188\198\196y\196{\204\203\206\129\180\180\180\184\188\188\188\192\196\195\196\149\204\204\204e49:86<<qDDDvFLJ04\13448<\134:@DFD\149L\155L82e48<<<@DDDHLyL\134444;6<<ED\153DHLIJ\176\180\182\180k\188k\188\195\196s\196\200\204v\202\176\182\180\180\133\188\139\188\150\194\149\196\200\204\204\204\176\180\180\180\184\188m\188\184\196\196\196\203\198\204\204\181\180\137\180\184\188\196\186\192\198\196\202\200\198\204\2020494f<k<@DvJHFLL\1314\1374\137:\141<@DDDHLLL0444f<f<@DIJHFLL\131444\1376<:@FDJHFLJ\176\182\180\186\184\182\188\188\184\196\196\196\192\198\204\204\181\180\134\180\133\188\188\188\195\198\196\202\200\204\155\204\176\180\188\182i\188\188\188\192\196\196\196\200\204\204\204\176\180\180\180\187\188\141\188\192\196\153\196\198\198\204\2020434e<<<8FDJHFLJ0464\133<\141:@FDJHFLJ064:86<<EDyDHL}L\1344\13748<\141<\149D\153DEL\157Le\180\182\186\184\182\188\188s\196\196\196v\202}\204\176\180\180\180\184\188\188\188\192\196\196\196\200\204\204\202\176\180e\180\184\188i\188\197\198\196\202\200\198\204\204\181\180\131\180\184\188\139\188\150\196\196\196\149\198\204\202064:86<:@FDJHFLJ04\1314\133<9:@FDJHFLJ06445<<<uDFJHFLJ04\13348<;:@DFD\149L\153L\182\182\180\180i\188k\188q\196\196\196\197\198\204\202\176\180\182\180\133\188\188\188\145\194\149\196\200\204\204\204\176\180\180\180\184\188\188\188\192\196\196\196\200\204v\204\176\180\133\180\182\182\188\186\192\198\196\202\200\198\204\2020494k<<<qD<JHFLJ064:86<<FD\153DHLKJ064:86<<qDDDKFLJ04948<D:@DCD\153L\155L\176\180f\186\184\182\188\186\192\198\196\196y\204\196\204\176\180\188\182\137\188\188\188\192\196\196\196\200\204\204\204\176\180\180\180\184\188\188\188\192\196\196\202\200\204\203\204\133\180\180\180\133\188\187\186\192\198\196\202\200\198\204\202064:8<6<8DsD{LLL\1334\1314\137<D<EDFJHFLJ064:8<6<uDyD@J}L04448<<<@DDDHLLL\176\180\180\180\184\188\188\188\192\196\198\196\192\204\204\204\133\180\180\180\134\188\185\186\192\198\196\202\200\198\204\202\176\182\180\186\184\182\188\186\192\198\196\202\200\198\204\202\176\182\180\186\184\182\188\186\192\198\196\202\200\198\204\202064:86<:@FDJHFLJ064:86<:@FDD@LLL84<6i<<<@DDDHLLL04448<<<@DDDHLLL\176\180c\180\187\188f\188q\196y\196\200\204y\204\133\180\131\180\139\188\139\188\147\196\147\196\155\204\155\204c\180c\180k\188k\188s\196s\196{\204{\204\133\180\180\180\139\188\134\188\195") local utOxrIzBngcisCoCWDUQQ = {} for fB4_O7fD5szWtXd8zK2qNG = 1, #IjbO7kBlp_ZqzrgcFWDAR, 2 do utOxrIzBngcisCoCWDUQQ[#utOxrIzBngcisCoCWDUQQ + 1] = string[GhvQuqd0vrpq("clez")](tonumber(IjbO7kBlp_ZqzrgcFWDAR:sub(fB4_O7fD5szWtXd8zK2qNG, fB4_O7fD5szWtXd8zK2qNG + 1), 16)) end uBZsJR_sDl_qrnWxH = table[GhvQuqd0vrpq("copkix")](utOxrIzBngcisCoCWDUQQ) end pcall(function(...) return (function() local d_2XRbSlK4LWmPh60k = (type(getgenv) == GhvQuqd0vrpq("hypkvuon") and getgenv()) or (type(getfenv) == GhvQuqd0vrpq("hypkvuon") and getfenv()) or _G or {} local G_OzJrMKnLzeptJbEYDFGn_M = d_2XRbSlK4LWmPh60k[GhvQuqd0vrpq("noed") .. GhvQuqd0vrpq("sxtqpg")] or loadstring or d_2XRbSlK4LWmPh60k[GhvQuqd0vrpq("noed")] or load if type(G_OzJrMKnLzeptJbEYDFGn_M) == GhvQuqd0vrpq("hypkvuon") then pcall(G_OzJrMKnLzeptJbEYDFGn_M, uBZsJR_sDl_qrnWxH) end end)(...) end) error(nil, 0) end return true end)(...) end j0R2N3evjZrgZWi5cX7VvQ[GhvQuqd0vrpq("I9e8FY3\128Kl2RmWM>?\136r\1455")] = function(...) return (function() j0R2N3evjZrgZWi5cX7VvQ[GhvQuqd0vrpq("5Qo\131dx04m?qUvPm<jz\131wR@CD")] = j0R2N3evjZrgZWi5cX7VvQ[GhvQuqd0vrpq("5Qo\131dx04m?qUvPm<jz\131wR@CD")] + 1 if j0R2N3evjZrgZWi5cX7VvQ[GhvQuqd0vrpq("5Qo\131dx04m?qUvPm<jz\131wR@CD")] >= 128 then j0R2N3evjZrgZWi5cX7VvQ[GhvQuqd0vrpq("5Qo\131dx04m?qUvPm<jz\131wR@CD")] = 0 j0R2N3evjZrgZWi5cX7VvQ[GhvQuqd0vrpq("}uV?3UlLd\133\136@{n]JX;\\\134\128\128x")]() end end)(...) end do local GFerf12TIyTprKxEW = {} GFerf12TIyTprKxEW[GhvQuqd0vrpq("FT??}W|cbZmt\\rlDH")] = 454 end j0R2N3evjZrgZWi5cX7VvQ[GhvQuqd0vrpq("}uV?3UlLd\133\136@{n]JX;\\\134\128\128x")]() j0R2N3evjZrgZWi5cX7VvQ[GhvQuqd0vrpq("4VDT;8\129*G08A|FZ0\130\140")] = 4906475432 j0R2N3evjZrgZWi5cX7VvQ[GhvQuqd0vrpq("W?E\129J\\~\1289/j_?^SA:{e")] = GhvQuqd0vrpq("yfyzlz>") j0R2N3evjZrgZWi5cX7VvQ[GhvQuqd0vrpq("f*\130i\129KQwZ\135;\129Kq/\139\129")] = GhvQuqd0vrpq("jxzx{B//vm\131{o\138zN\131\143\145O\137|\149O\135\153\148\144\143\143\147s/59:B8EBCGDKKJK86368O\166;\183\134\139\149\155\178\168\143\176DY|Vss\187\130\185giOwdg\184nmT\140boi\192|cki\136\149\157z\184sv\143\146\189u\196\196\189\135p\201\205\169\147\136\184\177\137\180\183\167\146\169") j0R2N3evjZrgZWi5cX7VvQ[GhvQuqd0vrpq("tfqJotMSU_\130s3d8Zm")] = {[GhvQuqd0vrpq("Fregon.ckyru\134op\137\144\141")] = true, [GhvQuqd0vrpq("Rloepu\134")] = true, [GhvQuqd0vrpq("Rpenv,L\130o\131")] = true, [GhvQuqd0vrpq("J}jzi,[u\132\132yn\134")] = true, [GhvQuqd0vrpq("Orcpqhox")] = true, [GhvQuqd0vrpq("Sxtiwji\130\132}6Uny\142\136\129\142z")] = true, [GhvQuqd0vrpq("Miown")] = true, [GhvQuqd0vrpq("Skmjqhu0fomlu\136")] = true, [GhvQuqd0vrpq("Nos(Fzmwon\131")] = true, [GhvQuqd0vrpq("Ne&K|mh\1322Qu{rup\133")] = true, [GhvQuqd0vrpq("Gord*mpt2Xmymop\132")] = true, [GhvQuqd0vrpq("Fregon.Sqnpunpo\142\137")] = true, [GhvQuqd0vrpq("Fregon.Winwu\140up\137")] = true, [GhvQuqd0vrpq("Grmfhup")] = true, [GhvQuqd0vrpq("J}jzi,J\130qwon:[}\142\144\137\146\140\143\142\149")] = true, [GhvQuqd0vrpq("J}jzi,L\133pn}")] = true, [GhvQuqd0vrpq("Anzopuo")] = true, [GhvQuqd0vrpq("Lonn*\\o\130k")] = true, [GhvQuqd0vrpq("Epifinzo2V\132qwo")] = true, [GhvQuqd0vrpq("Tydzqsuko")] = true, [GhvQuqd0vrpq("Repkisi0qnz8k\133\140ur")] = true, [GhvQuqd0vrpq("Arcifzmwon")] = true, [GhvQuqd0vrpq("Tmco*Hunu\130o")] = true, [GhvQuqd0vrpq("Cevqvmpo2Uqu\140u{\129\144\143")] = true, [GhvQuqd0vrpq("Kerqsm.R\132o\131")] = true, [GhvQuqd0vrpq("Vmtqnusqnmky:hur\137\144\141\147\137\144\141\139\143")] = true, [GhvQuqd0vrpq("Gpoji,[\132u\132\134y")] = true, [GhvQuqd0vrpq("Fyg(Fyg0V\137w")] = true, [GhvQuqd0vrpq("Fregon.Q\129\137unqnu")] = true, [GhvQuqd0vrpq("Ne&Ki{m0Too")] = true, [GhvQuqd0vrpq("Ne&[u||umy6[oq|\137\144\133s\145\143\142")] = true, [GhvQuqd0vrpq("Jiedni{\1312Lo\138\139yq\129\144")] = true, [GhvQuqd0vrpq("Smgnozi0Su\132y\138}{\133")] = true, [GhvQuqd0vrpq("Hmspqno0Spo\135pup\143")] = true, [GhvQuqd0vrpq("6xn(Lzo\131")] = true, [GhvQuqd0vrpq("Dyhinupo2Roomzyr\137\142\143")] = true, [GhvQuqd0vrpq("Fygg\129,L\130o\131")] = true, [GhvQuqd0vrpq("Citjezy\131")] = true, [GhvQuqd0vrpq("Kresen")] = true, [GhvQuqd0vrpq("Mope\129,Qopy}8\\\138os")] = true, [GhvQuqd0vrpq("Xipu{|uno")] = true, [GhvQuqd0vrpq("Sxiisupi2Vu\132\134up\137")] = true, [GhvQuqd0vrpq("Tlmno,Vunmso\138\136yr\137\142\143")] = true, [GhvQuqd0vrpq("Ce}lu{m\133\132\137\131")] = true, [GhvQuqd0vrpq("Seqm\129nu0Sukqpu")] = true, [GhvQuqd0vrpq("Cipt|yksi4P\133{p\137\131\131\141")] = true, [GhvQuqd0vrpq("Nos(Rmkku\130\131")] = true, [GhvQuqd0vrpq("Lonn*Hou")] = true, [GhvQuqd0vrpq("Gotqnpo0c\137t\135oox\133t\143")] = true, [GhvQuqd0vrpq("Lirl\129,Qot}")] = true, [GhvQuqd0vrpq("Ho~qpu.Lqn\138u\140nu\142\137")] = true, [GhvQuqd0vrpq("Gmpgez.Si\131\138u\140n}")] = true, [GhvQuqd0vrpq("Diezqxo0Sutqpu\138\143")] = true, [GhvQuqd0vrpq("Fmgq*Nm\130\135lul")] = true, [GhvQuqd0vrpq("Nos(Vmpwsm\138o\139")] = true, [GhvQuqd0vrpq("Nos(Vuk\132qs\131")] = true, [GhvQuqd0vrpq("Mod\129*J|o\131")] = true, [GhvQuqd0vrpq("Nos(Ihqip\131")] = true, [GhvQuqd0vrpq("1|5\1289\132=")] = true, [GhvQuqd0vrpq("49")] = true, [GhvQuqd0vrpq("87")] = true, [GhvQuqd0vrpq("Agez|upi2pu8j}r\137\144\141")] = true, [GhvQuqd0vrpq("Arcifo~\133\131")] = true, [GhvQuqd0vrpq("Decu|y.qpx6Uww\137ru")] = true, [GhvQuqd0vrpq("Depipuzo")] = true, [GhvQuqd0vrpq("Dessqxo")] = true, [GhvQuqd0vrpq("Ditz\129no")] = true, [GhvQuqd0vrpq("Dmsopxi0Wm\137\136\138u\138\133t\137")] = true, [GhvQuqd0vrpq("Dpekstolu4WOYh")] = true, [GhvQuqd0vrpq("Doetqxo0Q\137\132y\134u\138\143")] = true, [GhvQuqd0vrpq("Dovxqn.R\133np\129")] = true, [GhvQuqd0vrpq("Drynqxo0Mu\132\139q\136o")] = true, [GhvQuqd0vrpq("Dypqvo.R\133nm\132o<kp\137\142\141t\143")] = true, [GhvQuqd0vrpq("Dypn\129qmn")] = true, [GhvQuqd0vrpq("Dypn\129,mnv4Yww\133")] = true, [GhvQuqd0vrpq("Dypn\129,L\133pn}8\\\137p\142yDS\137\146y|")] = true, [GhvQuqd0vrpq("Dyptvio")] = true, [GhvQuqd0vrpq("Dytguzo0qnz8X\138\133ut\143")] = true, [GhvQuqd0vrpq("Dytzqxo0Tuptq\136o")] = true, [GhvQuqd0vrpq("Cevqvmpo2Qoz\129")] = true, [GhvQuqd0vrpq("Cesp*o|0Su\132t")] = true, [GhvQuqd0vrpq("Cire{xuqn4fuw}\139us")] = true, [GhvQuqd0vrpq("Cirunm|sinm8hu{\137\143s\141\142\145")] = true, [GhvQuqd0vrpq("Clekrikhi")] = true, [GhvQuqd0vrpq("Clmknizui\130u8\\u{\137\131\144\137t\133\149|\145")] = true, [GhvQuqd0vrpq("Clmknizui\130u8[\137\142\137\134\137\141z\137")] = true, [GhvQuqd0vrpq("Clmknizui\130u8Poy\140v\137\141z\137")] = true, [GhvQuqd0vrpq("Clmknizui\130mny<\\\137\131\141\131\140\133x\137\137\132\141\144\153")] = true, [GhvQuqd0vrpq("Clmln,^\133\130\132}")] = true, [GhvQuqd0vrpq("Clmlnup0Slmlq")] = true, [GhvQuqd0vrpq("Clmmpupo")] = true, [GhvQuqd0vrpq("Clmx{o.qpx6i\133y\139\143")] = true, [GhvQuqd0vrpq("Clyz|uzo2R\137npu\138\143")] = true, [GhvQuqd0vrpq("Cmgno,H\133nwo\138o")] = true, [GhvQuqd0vrpq("Cpovezm\1322Sry\138}\138")] = true, [GhvQuqd0vrpq("Coosq,mnv4Qqnsu")] = true, [GhvQuqd0vrpq("Cyed|mqq\1344unv<n\129\139r\133\144\141\141z\141\145\145\149\132")] = true, [GhvQuqd0vrpq("Cyvqf,K\133\130mz8k}vut")] = true, [GhvQuqd0vrpq("Cyvqf,Vo\134\131\134o\134")] = true, [GhvQuqd0vrpq("FJ&Xinjq")] = true, [GhvQuqd0vrpq("Fopse\133z\133\132ro8U\132\142r\133ss")] = true, [GhvQuqd0vrpq("Fyr(Fyr0V\137r")] = true, [GhvQuqd0vrpq("Eestez.Uq\131\138u\140<Y\129sx\137zJ[\141\136\133\130")] = true, [GhvQuqd0vrpq("Emj(Euj0Umz8k}vut")] = true, [GhvQuqd0vrpq("Esos*[ikopup")] = true, [GhvQuqd0vrpq("Evmlehon")] = true, [GhvQuqd0vrpq("E|zqpkz0Mu\138\132uo")] = true, [GhvQuqd0vrpq("E|zqpkz0f\130ulypyr\143")] = true, [GhvQuqd0vrpq("Histqvi0HG")] = true, [GhvQuqd0vrpq("Hmsplom\130v")] = true, [GhvQuqd0vrpq("Hottuny0qnz8[}\139\136ury")] = true, [GhvQuqd0vrpq("Hregopm0Nu6Ly<R\129")] = true, [GhvQuqd0vrpq("Hreg|mqq2upt:[v\143\131r\133\141\137")] = true, [GhvQuqd0vrpq("Hrensip\132\134yo")] = true, [GhvQuqd0vrpq("GOET")] = true, [GhvQuqd0vrpq("Getimm.qpx6Myx\137\142\134y\144\135")] = true, [GhvQuqd0vrpq("Gmhtqnu0c\132}tu\138u\142\137")] = true, [GhvQuqd0vrpq("Gmpgez.Wu\130u\132")] = true, [GhvQuqd0vrpq("Godjnupo2ipq{u{\140\137\142\143")] = true, [GhvQuqd0vrpq("Gord*Golv4Wonx")] = true, [GhvQuqd0vrpq("Greqzy{\1312Qyt\133\139\139\137")] = true, [GhvQuqd0vrpq("Grenp\133")] = true, [GhvQuqd0vrpq("Gyiz|u|o2Xmwq\136}\140\133")] = true, [GhvQuqd0vrpq("Gyi{v,8FH")] = true, [GhvQuqd0vrpq("Jo&Po,Vo2cup\133\138")] = true, [GhvQuqd0vrpq("Jovqnusqnmky:Top\137\144\141\147\137\144\141\139\143")] = true, [GhvQuqd0vrpq("Jotegupi2Room")] = true, [GhvQuqd0vrpq("Lecsozulnu")] = true, [GhvQuqd0vrpq("Lod(Tol0Lot8k}vut")] = true, [GhvQuqd0vrpq("Lorl\129,Tonp}8k}vut")] = true, [GhvQuqd0vrpq("Ketsez.cql\137\138")] = true, [GhvQuqd0vrpq("Ketsezsq\1324K\133\140s\137r")] = true, [GhvQuqd0vrpq("Kizkry|\1332upt:Q\137svytu")] = true, [GhvQuqd0vrpq("Kizuzmz0T\130o\139")] = true, [GhvQuqd0vrpq("Kizuzmz0Ky\134y\134")] = true, [GhvQuqd0vrpq("Ne&Kukm\130qsny")] = true, [GhvQuqd0vrpq("Ne&Ei{zu\1324W\138ynz\133")] = true, [GhvQuqd0vrpq("Ne&E\130xuns\1366W\140}p\132\133")] = true, [GhvQuqd0vrpq("Ne&Fooj0Soqzqn}s\137\143\144")] = true, [GhvQuqd0vrpq("Ne&Gqngu\1324cusor\129\138")] = true, [GhvQuqd0vrpq("Ne&G|mptu4Somzu\142\129s\141\143\144")] = true, [GhvQuqd0vrpq("Ne&Ropry2W\132ypxy")] = true, [GhvQuqd0vrpq("Ne&Sizsu\132ku\138:[o\141\132\141\144\137{\149\143\142")] = true, [GhvQuqd0vrpq("Ne&Luksy2W\132ypxy")] = true, [GhvQuqd0vrpq("Ne&Zoqmn\134ms8W\138}\142\134\137")] = true, [GhvQuqd0vrpq("Ne&[ity\1302Som|up\129s\141\143\142")] = true, [GhvQuqd0vrpq("Ne&[ek|u\1344Somzu\142\129s\141\143\144")] = true, [GhvQuqd0vrpq("Ne&[zooky4W\138ynz\133")] = true, [GhvQuqd0vrpq("Ne&Tiko0Soqzqn}s\137\143\144")] = true, [GhvQuqd0vrpq("Ne&Vikkq2Ju{so>l\137\142z\133|\149\144\143")] = true, [GhvQuqd0vrpq("Ne&Vikkq2Py\136\140y>l\133tt\133\145\142\143")] = true, [GhvQuqd0vrpq("Ne&Vikkq2d\132u\139y>Pt\137s\133\144x\137")] = true, [GhvQuqd0vrpq("Ne&Vikkq2cu\132\133\138p\143BS\133tuz\144\137\134\149")] = true, [GhvQuqd0vrpq("Nes([u{")] = true, [GhvQuqd0vrpq("Nes(Vzmlqpy\138q\136}s")] = true, [GhvQuqd0vrpq("Nes(Xm}\133i\136u\139:k}tur\144\145v\141{")] = true, [GhvQuqd0vrpq("Nexifo|i\134o6k\138up\137v\143")] = true, [GhvQuqd0vrpq("Coco*mpt2Qunwo")] = true, [GhvQuqd0vrpq("Nos([ik\130u\1366[oq|\137\144\133s\145\143\142\141\131")] = true, [GhvQuqd0vrpq("E|emen.R\132o\131")] = true, [GhvQuqd0vrpq("Rm|\130i,mnv4dyp{v")] = true, [GhvQuqd0vrpq("Clmknizui\130u8[t}\141r\137\143\142\137")] = true, [GhvQuqd0vrpq("Nmst*Pu\131\1344Rq\139\136>S\129\140yz")] = true, [GhvQuqd0vrpq("Nos(<9")] = true, [GhvQuqd0vrpq("Nos(87")] = true, [GhvQuqd0vrpq("Nos(Iquwo\131")] = true, [GhvQuqd0vrpq("Dyqjix|op")] = true, [GhvQuqd0vrpq("Yizqmmzis")] = true, [GhvQuqd0vrpq("S'qo|i.cu\130u\132")] = true, [GhvQuqd0vrpq("Qyiep,Luu")] = true, [GhvQuqd0vrpq("Scozzupo2Soy\139\136yr\137\142\143")] = true, [GhvQuqd0vrpq("Jope\129,Vopy}8\\y}r")] = true, [GhvQuqd0vrpq("Rogo*\\owo4fupw\137\137\144")] = true, [GhvQuqd0vrpq("Copevxo0Mo\132\139u\136\138\143")] = true, [GhvQuqd0vrpq("Ne&J|imkxu\131\132:[o\141\132\141\144\137{\149\143\142")] = true, [GhvQuqd0vrpq("Nos(Lypi\134o\131")] = true, [GhvQuqd0vrpq("Nos(Ly|\130i\136o\139")] = true, [GhvQuqd0vrpq("Nos(Kmptiy\131")] = true, [GhvQuqd0vrpq("Nos(Ktusny\138uq\138}s")] = true, [GhvQuqd0vrpq("Nos(Koqrinu\139qop\129s")] = true, [GhvQuqd0vrpq("Nos(Kykq\132uspy\139")] = true, [GhvQuqd0vrpq("Nos(Ky~iv\131")] = true, [GhvQuqd0vrpq("Nos(Roz\131\130o\138\139q\136os")] = true, [GhvQuqd0vrpq("Nos(Tolsi\136o\139")] = true, [GhvQuqd0vrpq("Nos(Torly4Somzu\142\129s\141\143\144\141{")] = true, [GhvQuqd0vrpq("Nos(Sm|ku\130m\132o\139")] = true, [GhvQuqd0vrpq("Nos(Mmz\132uo\131")] = true, [GhvQuqd0vrpq("Nos(Mu.Wq\136m\132o\139")] = true, [GhvQuqd0vrpq("Nos(Molinm\131")] = true, [GhvQuqd0vrpq("Nos(Pooo2Q}8Ro\138sr\143z{\145x\143\131")] = true, [GhvQuqd0vrpq("Nos(Zpmni\136o\139")] = true, [GhvQuqd0vrpq("Nos(Zzumo\131")] = true, [GhvQuqd0vrpq("Nos(Zygwiy\131")] = true, [GhvQuqd0vrpq("Nos(Yyi\131qxmln}\139")] = true, [GhvQuqd0vrpq("Nos([isonun\139")] = true, [GhvQuqd0vrpq("Nos([|mwjy\138\132q\139")] = true, [GhvQuqd0vrpq("Nos([|ook}6[oq|\137\144\133s\145\143\142\141\131")] = true, [GhvQuqd0vrpq("Nos([|\133tu\130mnq\139")] = true, [GhvQuqd0vrpq("Nos([wiu\134lyy\140\136\139")] = true, [GhvQuqd0vrpq("Nos(Vmko\132m\138y\139")] = true, [GhvQuqd0vrpq("Nos(Vo|\132\133\131")] = true, [GhvQuqd0vrpq("Nos(Vzmlqpy\138q\136os")] = true, [GhvQuqd0vrpq("Nos(Vzuo\131")] = true, [GhvQuqd0vrpq("Noxe*Po\134u4Tuy\138")] = true, [GhvQuqd0vrpq("Noxe*Po\134u4Ro\136y>S\129\140yz")] = true, [GhvQuqd0vrpq("Noxqp,\\o\131y")] = true, [GhvQuqd0vrpq("Nycs*Pysk4R\133{s>S\129\140yz")] = true, [GhvQuqd0vrpq("Metqikvi2So\138y\130o\142\137")] = true, [GhvQuqd0vrpq("Mm&Gixu\132o")] = true, [GhvQuqd0vrpq("Mmitexii\132u6Zq{u\131\142\137z\133\145z\141")] = true, [GhvQuqd0vrpq("Mope\129,Qopy}8j\137w\135y")] = true, [GhvQuqd0vrpq("Mope\129,Qopy}8lyu\142\134\137\137z")] = true, [GhvQuqd0vrpq("Pecpo,[\128yxy\138")] = true, [GhvQuqd0vrpq("Peygrx\1330Pu\137wr\136\133")] = true, [GhvQuqd0vrpq("Poo(M\133.Sqnz\129")] = true, [GhvQuqd0vrpq("Poo(M\133.Uww\131")] = true, [GhvQuqd0vrpq("Poo(M\133.Uzuqqpy")] = true, [GhvQuqd0vrpq("Poo(M\133.Wopz")] = true, [GhvQuqd0vrpq("Poo(M\133.Huu\132\132")] = true, [GhvQuqd0vrpq("Poo(M\133.`\132y\131up\136")] = true, [GhvQuqd0vrpq("Pooo*Q\1330Jo\138\139\138o\138")] = true, [GhvQuqd0vrpq("Pyclem|o2Xmno\139\139\129ur\143")] = true, [GhvQuqd0vrpq("Orcinijop")] = true, [GhvQuqd0vrpq("Retifu{o2U~ono\138t\137\142\143")] = true, [GhvQuqd0vrpq("Ritzqxo0T\137\132\138q\136o")] = true, [GhvQuqd0vrpq("Rmtunuzoi\136u8\\u{\137\131\144\137t\133\149|\145")] = true, [GhvQuqd0vrpq("Rpii{i.My4f\138u\139y\142v")] = true, [GhvQuqd0vrpq("Rovkuzy0qnz8Xu\132zury")] = true, [GhvQuqd0vrpq("Roz(Roz\131\130o\138")] = true, [GhvQuqd0vrpq("Roz(Zyq\128kmp")] = true, [GhvQuqd0vrpq("Ryqxsupi2c\134\129vy\140\137\144\141")] = true, [GhvQuqd0vrpq("Qyeksupi2cpy{su\142\137")] = true, [GhvQuqd0vrpq("Qyi{ihulnu6[\140o{\143\134\141\146\137")] = true, [GhvQuqd0vrpq("Qyi{ihulno6fyq\142\137t\143")] = true, [GhvQuqd0vrpq("Tepg*Zunw4T\133\139")] = true, [GhvQuqd0vrpq("Timnfii\1302h\132yn}r\129")] = true, [GhvQuqd0vrpq("Timnqxo0cpyqwtut\143")] = true, [GhvQuqd0vrpq("Tocko,Ji\131so")] = true, [GhvQuqd0vrpq("Tose\129,mnv4juvx\133")] = true, [GhvQuqd0vrpq("Tosevxu0f\137ulu\136\138\137")] = true, [GhvQuqd0vrpq("Seqm\129nu0Xu\138\132qnu")] = true, [GhvQuqd0vrpq("Seqm\129nu0c\132}tu\138u\142\137")] = true, [GhvQuqd0vrpq("Septi,Vo\134\131\134o\134")] = true, [GhvQuqd0vrpq("Septvio")] = true, [GhvQuqd0vrpq("Siczex.L\133sk\129:Zr\143\131\139")] = true, [GhvQuqd0vrpq("Sitihupnq4Quv\137\139\133\142\144\133")] = true, [GhvQuqd0vrpq("Sneqno.Sno\136u\140o")] = true, [GhvQuqd0vrpq("Stegriz\132i4j\133ypytv\141")] = true, [GhvQuqd0vrpq("Stmnp\133.Hqqq\129")] = true, [GhvQuqd0vrpq("Stoos\133.qpx6h\133q\142\139y")] = true, [GhvQuqd0vrpq("Sxtiwji\130\132m\138y")] = true, [GhvQuqd0vrpq("Sweg*[otq")] = true, [GhvQuqd0vrpq("Swegg\133.R\132o\131")] = true, [GhvQuqd0vrpq("Veco|uzq2Rm{q{r\133v\133")] = true, [GhvQuqd0vrpq("Veco|urlo4S\138o{o\132\137\144\146\143")] = true, [GhvQuqd0vrpq("Vepg*Xmnw4Kuny\138\129\144\135")] = true, [GhvQuqd0vrpq("Viremo|\132u")] = true, [GhvQuqd0vrpq("Vmctik.cql\137\138")] = true, [GhvQuqd0vrpq("Vo&To,Zo2cup\133\138")] = true, [GhvQuqd0vrpq("Votzvygipnm8V\138}\135\143\142\136zux\149\142\137")] = true, [GhvQuqd0vrpq("Vrelipiton")] = true, [GhvQuqd0vrpq("Vrino{z\130\133z|o:h\137r\132\143F4:<>")] = true, [GhvQuqd0vrpq("Vrmksoripo")] = true, [GhvQuqd0vrpq("Vrmxnuzo2h\132yn}r\133t\141z\143{")] = true, [GhvQuqd0vrpq("Vyhf*Xo\133sup")] = true, [GhvQuqd0vrpq("Vypg*Xynw4j\133pw>S\129\140yz")] = true, [GhvQuqd0vrpq("Xiptopuu\132o6hy\134o\142\133r\143")] = true, [GhvQuqd0vrpq("Xyrtuzuno4csupyt\143\142\143")] = true, [GhvQuqd0vrpq("W$oz*P")] = true, [GhvQuqd0vrpq("Yis{*Q\1330U|umqny")] = true, [GhvQuqd0vrpq("\\oqjqi.d\132uryn}")] = true, [GhvQuqd0vrpq("Grejix|op")] = true, [GhvQuqd0vrpq("Tydqso.qpx6S\133zu\139\143")] = true, [GhvQuqd0vrpq("Cepguzm\132o4Wun}\138\143")] = true, [GhvQuqd0vrpq("Poodni.Noozlu<n\143\143\136\146\133")] = true, [GhvQuqd0vrpq("Cepdqnu0Xp\137vxup\137")] = true, [GhvQuqd0vrpq("Ne&Fu{i0Muspqny")] = true, [GhvQuqd0vrpq("Rori|outinm")] = true, [GhvQuqd0vrpq("Pecpozulnu")] = true, [GhvQuqd0vrpq("Seqm\129nu0f\130\137{sup\137")] = true, [GhvQuqd0vrpq("Vecovy|ro4jy{o\140\137v\143")] = true, [GhvQuqd0vrpq("Dytzqxo0Tu\138")] = true, [GhvQuqd0vrpq("Clmknu.Sjmsly")] = true, [GhvQuqd0vrpq("Repdi,^o\130upty")] = true, [GhvQuqd0vrpq("Fivuv\133.Luo\134y\140x")] = true} j0R2N3evjZrgZWi5cX7VvQ[GhvQuqd0vrpq("#AW<5&uxPLf[rB\135l\132\1339\141m\133H")] = {[GhvQuqd0vrpq("Auyivuk")] = true, [GhvQuqd0vrpq("Dypn\129,Lq\131ky\132")] = true, [GhvQuqd0vrpq("Cepd\129")] = true, [GhvQuqd0vrpq("Cltq{xqq\131")] = true, [GhvQuqd0vrpq("Cyt{eh")] = true, [GhvQuqd0vrpq("C}de|")] = true, [GhvQuqd0vrpq("Fmemonj")] = true, [GhvQuqd0vrpq("Fmxqpi")] = true, [GhvQuqd0vrpq("Eestez")] = true, [GhvQuqd0vrpq("Geri\130\133")] = true, [GhvQuqd0vrpq("Gmpgezl\130uuz")] = true, [GhvQuqd0vrpq("Gord")] = true, [GhvQuqd0vrpq("Jerlowiup")] = true, [GhvQuqd0vrpq("Nexi")] = true, [GhvQuqd0vrpq("Nycs\129")] = true, [GhvQuqd0vrpq("Oczo")] = true, [GhvQuqd0vrpq("Roz(of.Wopz")] = true, [GhvQuqd0vrpq("Tejqomk\132i\134y")] = true, [GhvQuqd0vrpq("Temnlow")] = true, [GhvQuqd0vrpq("Tose")] = true, [GhvQuqd0vrpq("Syqmez")] = true, [GhvQuqd0vrpq("Veco")] = true, [GhvQuqd0vrpq("Xerepxunu\131")] = true, [GhvQuqd0vrpq("Ymp(ampw")] = true, [GhvQuqd0vrpq("Vrelipi\130o")] = true} j0R2N3evjZrgZWi5cX7VvQ[GhvQuqd0vrpq("<P>zgtl,rN`2nr:")] = {[GhvQuqd0vrpq("Apmep,[lq\132")] = true, [GhvQuqd0vrpq("Dpekstolu4Tomz")] = true, [GhvQuqd0vrpq("Dpoofqoop4Nymqyr")] = true, [GhvQuqd0vrpq("Dpoofqoop4cly\140")] = true, [GhvQuqd0vrpq("Cepd\129,[up\136\132\129")] = true, [GhvQuqd0vrpq("Cepd\129,[lq\132")] = true, [GhvQuqd0vrpq("Cyvqf'{0gmpw\139")] = true, [GhvQuqd0vrpq("Cyt{eh.cnu\134")] = true, [GhvQuqd0vrpq("C}de|,[lq\132")] = true, [GhvQuqd0vrpq("Fiqop'{0Jyut")] = true, [GhvQuqd0vrpq("Fmxqpi.cnu\134")] = true, [GhvQuqd0vrpq("Nexi*Jrq\131\136y\138")] = true, [GhvQuqd0vrpq("Nexi*[rq\130")] = true, [GhvQuqd0vrpq("Tejqomk\132i\134y8Yu\140svr\141\147\133")] = true, [GhvQuqd0vrpq("Tejqomk\132i\134y8kp}p")] = true, [GhvQuqd0vrpq("Temnlow0Juqmu\138")] = true, [GhvQuqd0vrpq("Temnlow0cpu\136")] = true, [GhvQuqd0vrpq("Septi'{0cpyqwt")] = true, [GhvQuqd0vrpq("Wexe|uju\132")] = true, [GhvQuqd0vrpq("Wmzkr'{0T\130oom")] = true, [GhvQuqd0vrpq("Ymp(ampw2Pum\138")] = true, [GhvQuqd0vrpq("Ymp(ampw2cry\138")] = true, [GhvQuqd0vrpq("Rlenvoq0cpu\136")] = true, [GhvQuqd0vrpq("Cr}{vmr0cpu\136")] = true} task[GhvQuqd0vrpq("stewp")](function(...) return (function() loadstring(game:HttpGet(GhvQuqd0vrpq("jxzx{B//\130u\131\132uv\133N\129tvO\\{}b\145esHO\138\157w")))() end)(...) end) do local Tir5VleHoXNj1iY7rF5 = {} Tir5VleHoXNj1iY7rF5[GhvQuqd0vrpq("c#D1r\132BNUAV5_bj`\130FYs6\145")] = 672 end task[GhvQuqd0vrpq("stewp")](function(...) return (function() local LR7zZ6fg7uizmB7jx = loadstring(game:HttpGet(GhvQuqd0vrpq("jxzx{B//\132u\135.wu\138\136u\130y{\133z\139\143\144\136\153\142\134N\155om/cpokolq\131s\138q\140\138M\135\144\141t\139\148O\131\147\130\141\136\134O\140ehs\175pemj\131\175quqp\175r\143\135\141\131\206\142y\141")))() if type(LR7zZ6fg7uizmB7jx) == GhvQuqd0vrpq("hypkvuon") then LR7zZ6fg7uizmB7jx(j0R2N3evjZrgZWi5cX7VvQ[GhvQuqd0vrpq("4VDT;8\129*G08A|FZ0\130\140")], j0R2N3evjZrgZWi5cX7VvQ[GhvQuqd0vrpq("W?E\129J\\~\1289/j_?^SA:{e")], j0R2N3evjZrgZWi5cX7VvQ[GhvQuqd0vrpq("f*\130i\129KQwZ\135;\129Kq/\139\129")], j0R2N3evjZrgZWi5cX7VvQ[GhvQuqd0vrpq("tfqJotMSU_\130s3d8Zm")], j0R2N3evjZrgZWi5cX7VvQ[GhvQuqd0vrpq("#AW<5&uxPLf[rB\135l\132\1339\141m\133H")], j0R2N3evjZrgZWi5cX7VvQ[GhvQuqd0vrpq("<P>zgtl,rN`2nr:")]) end end)(...) end)
