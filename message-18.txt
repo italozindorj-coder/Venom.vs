@@ -1,0 +1,960 @@
+
+-- MyBooster.lua
+-- Client-side FPS booster. Toggle in UI. Restores everything when switched off.
+
+local Players = game:GetService("Players")
+local Lighting = game:GetService("Lighting")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
+
+local player = Players.LocalPlayer
+local env = (getgenv and getgenv()) or _G
+
+if env.MyBoosterCleanup then
+	pcall(env.MyBoosterCleanup)
+end
+
+-- config: every game-specific guess lives here
+local CONFIG = {
+	-- [unverified | no dump | hypothesis] dotted path under workspace to the container holding all bases
+	BASES_PATH = nil, -- FILL: nil = auto-try BASE_ROOT_NAMES
+	-- [unverified | no dump | hypothesis]
+	BASE_ROOT_NAMES = { "Plots", "Bases", "Tycoons" },
+	-- [unverified | no dump | hypothesis] attribute or ValueBase names that carry the base owner
+	OWNER_FIELDS = { "Owner", "OwnerId", "OwnerUserId", "OwnerName", "Player", "PlayerName", "UserId" },
+	-- a base with no owner field counts as empty, only once a base positively matched a player
+	MISSING_FIELD_MEANS_EMPTY = true,
+	-- [derived from screenshot | build unknown] brainrot name billboards show a "$N/s" line, used as a marker inside bases
+	INCOME_MARKER = "/s",
+	-- optional override: function(model) -> boolean, replaces the default brainrot markers (bases and carpet)
+	BRAINROT_MATCH = nil, -- FILL
+	-- [unverified | no dump | hypothesis] dotted path under workspace to the carpet container
+	CARPET_PATH = nil, -- FILL: nil = every rigged model in workspace that is not a player character
+	PASS_INTERVAL = 3,
+	-- every value below comes from the TRACED script (L419-692), nothing here is verified against the running build
+	EVENTS = {
+		-- [module names under ReplicatedStorage.Controllers | build unknown | TRACED L434-435, L488, L492 | not verified live]
+		eventController = "EventController",
+		effectController = "EffectController",
+		lightingController = "LightingController",
+		soundController = "SoundController",
+		-- [upvalue slot of EventController.Execute holding the spawned-effects table | build unknown | TRACED L468 | not verified live] nil = skip
+		executeUpvalue = 5,
+		-- [effect names refreshed after clearing flags | build unknown | TRACED L533 | not verified live]
+		fxNames = { "Lighting", "WallRecolor", "Atmosphere" },
+		-- [event flag names on ReplicatedStorage | build unknown | TRACED L526-532 | not verified live] flags containing Event, Phase or Hour are cleared too
+		attrs = {
+			"AyMiGatitoEvent", "ChicleteiraBicicleteiraEvent", "EasterEvent",
+			"ExtinctEvent", "IndonesiaEvent", "MeowlEvent", "MexicoEvent",
+			"RipMyGrannyEvent", "SkibidiEvent", "StPatricksEvent",
+			"StrawberryEvent", "TrickOrTreatEvent", "ValentinesEvent",
+			"YinYangEvent", "WitchingHourEvent",
+		},
+		-- [flags never cleared even when the name matches | build unknown | TRACED L521-525 | not verified live]
+		attrKeep = {
+			"EventsLoaded", "NextCrystalEvent", "CrystalEventLastTime",
+			"SantaMerchantStockId", "SantaMerchantNextStockId",
+			"FuseMachineLuck", "FuseMachineLuckTimer",
+		},
+	},
+}
+
+-- state
+local enabled = false
+local gen = 0
+local saved = setmetatable({}, { __mode = "k" }) -- instance -> original Enabled
+local animConns = {}
+local watchConns = {}
+local vfxCount, animCount = 0, 0
+local lightingSaved = nil
+
+local opts = { hideEmpty = true, namesOnly = true, blockEvents = true }
+local toggleRefresh = {}
+local hiddenBases = {} -- base -> original parent
+local brainrots = {} -- model -> record
+local textCache = setmetatable({}, { __mode = "k" })
+local warned = {}
+local passBusy = false
+
+local updateStats -- forward declarations
+local applyOptions
+local claimMarker
+local gui
+
+local function warnOnce(key, msg)
+	if warned[key] then return end
+	warned[key] = true
+	print("[MyBooster] " .. msg)
+end
+
+local function countKeys(t)
+	local n = 0
+	for _ in pairs(t) do n += 1 end
+	return n
+end
+
+-- VFX classification
+local function isVfx(inst)
+	return inst:IsA("ParticleEmitter")
+		or inst:IsA("Trail")
+		or inst:IsA("Beam")
+		or inst:IsA("Smoke")
+		or inst:IsA("Fire")
+		or inst:IsA("Sparkles")
+		or inst:IsA("Highlight")
+		or inst:IsA("PostEffect")
+		or inst:IsA("PointLight")
+		or inst:IsA("SpotLight")
+		or inst:IsA("SurfaceLight")
+end
+
+local function killVfx(inst)
+	local ok, orig = pcall(function() return inst.Enabled end)
+	if not ok then return end
+	if saved[inst] == nil then
+		saved[inst] = orig
+		vfxCount += 1
+	end
+	pcall(function() inst.Enabled = false end)
+end
+
+local function stopTracks(animator)
+	local ok, tracks = pcall(function() return animator:GetPlayingAnimationTracks() end)
+	if ok then
+		for _, t in ipairs(tracks) do
+			pcall(function() t:Stop(0) end)
+		end
+	end
+end
+
+local function killAnimator(animator)
+	if animConns[animator] then return end
+	animCount += 1
+	stopTracks(animator)
+	animConns[animator] = animator.AnimationPlayed:Connect(function(track)
+		pcall(function() track:Stop(0) end)
+	end)
+end
+
+local function handle(inst)
+	if isVfx(inst) then
+		killVfx(inst)
+	elseif inst:IsA("Animator") then
+		killAnimator(inst)
+		claimMarker(inst)
+	elseif inst:IsA("Humanoid") or inst:IsA("AnimationController") then
+		claimMarker(inst)
+	end
+end
+
+local function scan(root, myGen)
+	local n = 0
+	for _, d in ipairs(root:GetDescendants()) do
+		if gen ~= myGen then return end
+		handle(d)
+		n += 1
+		if n % 400 == 0 then
+			updateStats()
+			task.wait()
+		end
+	end
+	updateStats()
+end
+
+-- lighting / quality
+local function applyLighting()
+	lightingSaved = { shadows = Lighting.GlobalShadows }
+	pcall(function() lightingSaved.quality = settings().Rendering.QualityLevel end)
+	Lighting.GlobalShadows = false
+	pcall(function() settings().Rendering.QualityLevel = Enum.QualityLevel.Level01 end)
+end
+
+local function restoreLighting()
+	if not lightingSaved then return end
+	Lighting.GlobalShadows = lightingSaved.shadows
+	if lightingSaved.quality then
+		pcall(function() settings().Rendering.QualityLevel = lightingSaved.quality end)
+	end
+	lightingSaved = nil
+end
+
+-- paths and bases: ownership
+local function resolvePath(path)
+	local cur = workspace
+	for part in string.gmatch(path, "[^%.]+") do
+		cur = cur and cur:FindFirstChild(part)
+	end
+	return cur
+end
+
+local function resolveRoot()
+	if CONFIG.BASES_PATH then
+		return resolvePath(CONFIG.BASES_PATH)
+	end
+	for _, n in ipairs(CONFIG.BASE_ROOT_NAMES) do
+		local r = workspace:FindFirstChild(n)
+		if r then return r end
+	end
+	return nil
+end
+
+local function matchPlayer(v)
+	local t = typeof(v)
+	if t == "Instance" then
+		if v:IsA("Player") then return v end
+		return nil
+	end
+	if t == "number" then
+		return Players:GetPlayerByUserId(v)
+	end
+	if t == "string" then
+		for _, p in ipairs(Players:GetPlayers()) do
+			if p.Name == v or p.DisplayName == v or tostring(p.UserId) == v then
+				return p
+			end
+		end
+	end
+	return nil
+end
+
+local function isEmptyValue(v)
+	return v == nil or v == "" or v == 0 or v == false
+end
+
+local function readOwnerFields(base)
+	local found, values = false, {}
+	for _, name in ipairs(CONFIG.OWNER_FIELDS) do
+		local v = base:GetAttribute(name)
+		local has = v ~= nil
+		if not has then
+			local c = base:FindFirstChild(name)
+			if c and c:IsA("ValueBase") then
+				v = c.Value
+				has = true
+			end
+		end
+		if has then
+			found = true
+			if v ~= nil then values[#values + 1] = v end
+		end
+	end
+	return found, values
+end
+
+local function textOwner(base)
+	local c = textCache[base]
+	if c and os.clock() - c.t < 10 then return c.p end
+	local hit
+	local n = 0
+	local plist = Players:GetPlayers()
+	for _, d in ipairs(base:GetDescendants()) do
+		if d:IsA("TextLabel") then
+			local txt = d.Text
+			if txt ~= "" then
+				for _, p in ipairs(plist) do
+					if (#p.Name >= 3 and string.find(txt, p.Name, 1, true))
+						or (#p.DisplayName >= 3 and string.find(txt, p.DisplayName, 1, true)) then
+						hit = p
+						break
+					end
+				end
+			end
+			if hit then break end
+			n += 1
+			if n > 300 then break end
+		end
+	end
+	textCache[base] = { t = os.clock(), p = hit }
+	return hit
+end
+
+-- returns "owned" (+player), "empty", "unmatched", or "nofield"
+local function rawState(base)
+	local found, values = readOwnerFields(base)
+	if found then
+		local allEmpty = true
+		for _, v in ipairs(values) do
+			local p = matchPlayer(v)
+			if p then return "owned", p end
+			if not isEmptyValue(v) then allEmpty = false end
+		end
+		if allEmpty then return "empty" end
+		return "unmatched"
+	end
+	local p = textOwner(base)
+	if p then return "owned", p end
+	return "nofield"
+end
+
+-- bases: hide / restore
+local function hideBase(base)
+	if hiddenBases[base] then return end
+	local parent = base.Parent
+	if not parent then return end
+	hiddenBases[base] = parent
+	pcall(function() base.Parent = nil end)
+end
+
+local function showBase(base)
+	local parent = hiddenBases[base]
+	if not parent then return end
+	hiddenBases[base] = nil
+	pcall(function() base.Parent = parent end)
+end
+
+local function restoreAllBases()
+	local list = {}
+	for base in pairs(hiddenBases) do list[#list + 1] = base end
+	for _, base in ipairs(list) do showBase(base) end
+end
+
+-- brainrots: model goes invisible, the game's own name billboards stay untouched
+local function hideInst(rec, d)
+	if d:IsA("BasePart") then
+		if not rec.parts[d] then
+			rec.parts[d] = { d.Transparency, d.CastShadow }
+			pcall(function()
+				d.Transparency = 1
+				d.CastShadow = false
+			end)
+		end
+	elseif d:IsA("Decal") or d:IsA("Texture") then
+		if not rec.decals[d] then
+			rec.decals[d] = d.Transparency
+			pcall(function() d.Transparency = 1 end)
+		end
+	end
+end
+
+-- first call hides the model and watches it for parts that arrive later
+local function applyBrainrot(model)
+	if brainrots[model] then return end
+	local rec = { parts = {}, decals = {} }
+	brainrots[model] = rec
+	rec.conn = model.DescendantAdded:Connect(function(d)
+		if brainrots[model] == rec then hideInst(rec, d) end
+	end)
+	for _, d in ipairs(model:GetDescendants()) do
+		hideInst(rec, d)
+	end
+end
+
+local function restoreBrainrot(model)
+	local rec = brainrots[model]
+	if not rec then return end
+	brainrots[model] = nil
+	if rec.conn then rec.conn:Disconnect() end
+	for part, o in pairs(rec.parts) do
+		pcall(function()
+			part.Transparency = o[1]
+			part.CastShadow = o[2]
+		end)
+	end
+	for decal, o in pairs(rec.decals) do
+		pcall(function() decal.Transparency = o end)
+	end
+end
+
+local function restoreAllBrainrots()
+	local list = {}
+	for model in pairs(brainrots) do list[#list + 1] = model end
+	for _, model in ipairs(list) do restoreBrainrot(model) end
+end
+
+-- brainrot discovery: markers climb to the nearest Model; the innermost model wins
+local function nearestModel(inst, stop)
+	local a = inst.Parent
+	while a and a ~= stop and a ~= workspace do
+		if a:IsA("Model") then return a end
+		a = a.Parent
+	end
+	return nil
+end
+
+local function insideCharacter(inst)
+	local a = inst
+	while a and a ~= workspace do
+		if a:IsA("Model") and (Players:GetPlayerFromCharacter(a) or Players:FindFirstChild(a.Name)) then
+			return true
+		end
+		a = a.Parent
+	end
+	return false
+end
+
+-- carpet and any other place outside the bases: rig markers (Animator, Humanoid, AnimationController)
+claimMarker = function(marker)
+	if not (enabled and opts.namesOnly) then return end
+	local model = nearestModel(marker, nil)
+	if not model or brainrots[model] then return end
+	if not model:IsDescendantOf(workspace) or insideCharacter(model) then return end
+	if CONFIG.CARPET_PATH then
+		local carpet = resolvePath(CONFIG.CARPET_PATH)
+		if not carpet then
+			warnOnce("nocarpet", "carpet container not found. Check CONFIG.CARPET_PATH (dotted path under workspace).")
+			return
+		end
+		if not model:IsDescendantOf(carpet) then return end
+	end
+	if CONFIG.BRAINROT_MATCH then
+		local ok, res = pcall(CONFIG.BRAINROT_MATCH, model)
+		if not (ok and res == true) then return end
+	end
+	applyBrainrot(model)
+end
+
+local function processBase(base, myGen)
+	local cand = {}
+	local n = 0
+	for _, d in ipairs(base:GetDescendants()) do
+		if gen ~= myGen then return end
+		local marker = false
+		if CONFIG.BRAINROT_MATCH then
+			if d:IsA("Model") then
+				local ok, res = pcall(CONFIG.BRAINROT_MATCH, d)
+				if ok and res == true then cand[d] = true end
+			end
+		elseif d:IsA("Animator") or d:IsA("Humanoid") or d:IsA("AnimationController") then
+			marker = true
+		elseif d:IsA("TextLabel") and CONFIG.INCOME_MARKER
+			and string.find(d.Text, CONFIG.INCOME_MARKER, 1, true)
+			and d:FindFirstAncestorWhichIsA("BillboardGui") then
+			marker = true
+		end
+		if marker then
+			local m = nearestModel(d, base)
+			if m and not Players:GetPlayerFromCharacter(m) then cand[m] = true end
+		end
+		n += 1
+		if n % 400 == 0 then task.wait() end
+	end
+
+	local drop = {}
+	for m in pairs(cand) do
+		local a = m.Parent
+		while a and a ~= base do
+			if cand[a] then drop[a] = true end
+			a = a.Parent
+		end
+	end
+	for m in pairs(cand) do
+		if gen ~= myGen then return end
+		if not drop[m] and m:IsDescendantOf(base) then
+			applyBrainrot(m)
+		end
+	end
+end
+
+local function cleanStaleBrainrots()
+	local stale = {}
+	for model in pairs(brainrots) do
+		if not model:IsDescendantOf(workspace) then stale[#stale + 1] = model end
+	end
+	for _, model in ipairs(stale) do restoreBrainrot(model) end
+end
+
+-- one evaluation pass over all bases
+local function doPass(myGen)
+	local bases = {}
+	local root = resolveRoot()
+	if root then
+		for _, c in ipairs(root:GetChildren()) do
+			if c:IsA("Model") or c:IsA("Folder") then
+				bases[#bases + 1] = c
+			end
+		end
+	else
+		warnOnce("noroot", "bases container not found. Set CONFIG.BASES_PATH (dotted path under workspace).")
+	end
+	for base in pairs(hiddenBases) do
+		bases[#bases + 1] = base
+	end
+
+	local states, owners = {}, {}
+	local validated, myBase = false, nil
+	for _, b in ipairs(bases) do
+		local s, p = rawState(b)
+		states[b], owners[b] = s, p
+		if s == "owned" then
+			validated = true
+			if p == player then myBase = b end
+		end
+	end
+	if #bases > 0 and not validated then
+		warnOnce("fmt", "no base matched any player. Owner field not recognised, no base hidden. Set CONFIG.OWNER_FIELDS.")
+	end
+	if validated and not myBase then
+		warnOnce("mybase", "your own base was not recognised. Missing-field bases are left alone.")
+	end
+
+	for _, b in ipairs(bases) do
+		if gen ~= myGen then return end
+		local s = states[b]
+		local empty = (s == "empty")
+			or (s == "nofield" and myBase ~= nil and CONFIG.MISSING_FIELD_MEANS_EMPTY)
+		if empty and validated and opts.hideEmpty and b ~= myBase then
+			hideBase(b)
+		elseif hiddenBases[b] then
+			showBase(b)
+		end
+	end
+
+	if gen ~= myGen then return end
+	if opts.namesOnly then
+		for _, b in ipairs(bases) do
+			if gen ~= myGen then return end
+			if not hiddenBases[b] and b.Parent then
+				processBase(b, myGen)
+			end
+		end
+		cleanStaleBrainrots()
+	else
+		restoreAllBrainrots()
+	end
+	updateStats()
+end
+
+local function basePass(myGen)
+	if passBusy then return end
+	passBusy = true
+	local ok, err = pcall(doPass, myGen)
+	passBusy = false
+	if not ok then warnOnce("passerr", "base pass error: " .. tostring(err)) end
+end
+
+-- events: client-side block of the game's event effects, restored when switched off
+-- ported from the TRACED script (L419-692) without its _G.Effects hook, fake events or shared _G state
+local eventBlock = { blocked = false, err = nil, clearedAttrs = {} }
+
+local function requireController(name)
+	local folder = ReplicatedStorage:FindFirstChild("Controllers")
+	local mod = folder and folder:FindFirstChild(name, true)
+	if not (mod and mod:IsA("ModuleScript")) then return nil end
+	local ok, res = pcall(require, mod)
+	if ok and type(res) == "table" then return res end
+	return nil
+end
+
+local function isSkyEffect(inst)
+	return inst:IsA("Sky") or inst:IsA("Atmosphere") or inst:IsA("Clouds") or inst:IsA("PostEffect")
+end
+
+local function refreshControllers()
+	local lighting = requireController(CONFIG.EVENTS.lightingController)
+	if lighting and type(lighting.Update) == "function" then
+		pcall(function() lighting:Update() end)
+	end
+	local sound = requireController(CONFIG.EVENTS.soundController)
+	if sound and type(sound.UpdateOST) == "function" then
+		pcall(function() sound:UpdateOST() end)
+	end
+end
+
+local function updateFx(effectController)
+	if not (effectController and type(effectController.Effects) == "table") then return end
+	for _, name in ipairs(CONFIG.EVENTS.fxNames) do
+		local fx = effectController.Effects[name]
+		if fx and type(fx.OnUpdate) == "function" then
+			pcall(function() fx:OnUpdate() end)
+		end
+	end
+end
+
+local function stopAllEffects(effectController)
+	if not (effectController and type(effectController.ActiveEffects) == "table") then return 0 end
+	local keys = {}
+	for k in pairs(effectController.ActiveEffects) do keys[#keys + 1] = k end
+	for _, k in ipairs(keys) do
+		local def = type(effectController.Effects) == "table" and effectController.Effects[k] or nil
+		effectController.ActiveEffects[k] = nil
+		if type(def) == "table" then
+			if type(def.OnUpdate) == "function" then pcall(function() def:OnUpdate() end) end
+			if type(def.OnStop) == "function" then pcall(function() def:OnStop() end) end
+		end
+	end
+	return #keys
+end
+
+local function clearEventAttrs(effectController)
+	local named, keep = {}, {}
+	for _, n in ipairs(CONFIG.EVENTS.attrs) do named[n] = true end
+	for _, n in ipairs(CONFIG.EVENTS.attrKeep) do keep[n] = true end
+	local cleared = 0
+	for k, v in pairs(ReplicatedStorage:GetAttributes()) do
+		if type(k) == "string" and v == true and not keep[k] then
+			if named[k] or k:find("Event") or k:find("Phase") or k:find("Hour") then
+				pcall(function() ReplicatedStorage:SetAttribute(k, nil) end)
+				eventBlock.clearedAttrs[k] = true
+				cleared += 1
+			end
+		end
+	end
+	updateFx(effectController)
+	return cleared
+end
+
+local function restoreEventAttrs(effectController)
+	local n = 0
+	for k in pairs(eventBlock.clearedAttrs) do
+		pcall(function() ReplicatedStorage:SetAttribute(k, true) end)
+		n += 1
+	end
+	table.clear(eventBlock.clearedAttrs)
+	updateFx(effectController)
+	return n
+end
+
+local function stopLoopedSounds()
+	local n, seen = 0, 0
+	for _, d in ipairs(workspace:GetDescendants()) do
+		if d:IsA("Sound") and d.Playing and d.Looped then
+			pcall(function() d:Stop() end)
+			n += 1
+		end
+		seen += 1
+		if seen % 500 == 0 then task.wait() end
+	end
+	return n
+end
+
+-- returns ok, message
+local function blockEvents()
+	if eventBlock.blocked then return true, "already blocked" end
+	local eventController = requireController(CONFIG.EVENTS.eventController)
+	local effectController = requireController(CONFIG.EVENTS.effectController)
+	if not (eventController
+		and type(eventController.Events) == "table"
+		and type(eventController.Execute) == "function") then
+		return false, "EventController missing Events/Execute"
+	end
+
+	eventBlock.ec = eventController
+	eventBlock.fx = effectController
+	eventBlock.origExecute = eventController.Execute
+	eventBlock.origGetActive = eventController.GetActiveEvents
+	eventBlock.origRun = effectController and effectController.Run
+
+	local effectsTable
+	local getupvalue_ = debug and debug.getupvalue
+	if getupvalue_ and CONFIG.EVENTS.executeUpvalue then
+		local ok, v = pcall(getupvalue_, eventBlock.origExecute, CONFIG.EVENTS.executeUpvalue)
+		if ok and type(v) == "table" then effectsTable = v end
+	end
+
+	local keys = {}
+	for k in pairs(eventController.Events) do keys[#keys + 1] = k end
+	local cancelled = 0
+	for _, k in ipairs(keys) do
+		local ev = eventController.Events[k]
+		if type(ev) == "table" and rawget(ev, "Active") then
+			local ok = type(eventController.Cancel) == "function"
+				and pcall(function() return eventController:Cancel(k) end)
+			if not ok then
+				rawset(ev, "Active", false)
+				rawset(ev, "__started", false)
+			end
+			cancelled += 1
+		end
+	end
+
+	local effectsKilled = stopAllEffects(effectController)
+
+	if effectsTable then
+		for k, group in pairs(effectsTable) do
+			if type(group) == "table" then
+				for _, inst in ipairs(group) do
+					if typeof(inst) == "Instance" and not isSkyEffect(inst) then
+						pcall(function() inst:Destroy() end)
+					end
+				end
+			end
+			effectsTable[k] = nil
+		end
+	end
+
+	eventController.Execute = function() return false end
+	eventController.GetActiveEvents = function() return {} end
+	if effectController then
+		effectController.Run = function() return false, false end
+	end
+	eventBlock.blocked = true
+
+	refreshControllers()
+	clearEventAttrs(effectController)
+	local sounds = stopLoopedSounds()
+	return true, ("blocked %d event(s), %d fx, %d sound(s)"):format(cancelled, effectsKilled, sounds)
+end
+
+local function unblockEvents()
+	if not eventBlock.blocked then return true, "not blocked" end
+	local eventController, effectController = eventBlock.ec, eventBlock.fx
+	if eventController then
+		eventController.Execute = eventBlock.origExecute
+		eventController.GetActiveEvents = eventBlock.origGetActive
+	end
+	if effectController and eventBlock.origRun then
+		effectController.Run = eventBlock.origRun
+	end
+	eventBlock.blocked = false
+	local attrs = restoreEventAttrs(effectController)
+	refreshControllers()
+	return true, ("unblocked, %d flag(s) restored"):format(attrs)
+end
+
+local function applyEventBlock()
+	local ok, success, msg = pcall(blockEvents)
+	if ok and success then
+		eventBlock.err = nil
+		print("[MyBooster] events: " .. tostring(msg))
+	else
+		eventBlock.err = tostring(ok and msg or success)
+		print("[MyBooster] events: " .. eventBlock.err)
+	end
+	if not (enabled and opts.blockEvents) then pcall(unblockEvents) end
+	if toggleRefresh.blockEvents then toggleRefresh.blockEvents() end
+end
+
+-- UI
+gui = Instance.new("ScreenGui")
+gui.Name = "MyBooster"
+gui.ResetOnSpawn = false
+gui.IgnoreGuiInset = true
+gui.DisplayOrder = 999
+
+local okHui, hui = pcall(function() return gethui and gethui() end)
+if okHui and hui then
+	gui.Parent = hui
+else
+	pcall(function() gui.Parent = game:GetService("CoreGui") end)
+	if not gui.Parent then
+		gui.Parent = player:WaitForChild("PlayerGui")
+	end
+end
+
+local frame = Instance.new("Frame")
+frame.Size = UDim2.fromOffset(250, 268)
+frame.Position = UDim2.new(0, 16, 0.5, -134)
+frame.BackgroundColor3 = Color3.fromRGB(20, 20, 26)
+frame.BorderSizePixel = 0
+frame.Active = true
+frame.Parent = gui
+Instance.new("UICorner", frame).CornerRadius = UDim.new(0, 14)
+local stroke = Instance.new("UIStroke", frame)
+stroke.Color = Color3.fromRGB(60, 60, 78)
+stroke.Thickness = 1.5
+
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1, 0, 0, 34)
+title.BackgroundTransparency = 1
+title.Text = "My Booster"
+title.Font = Enum.Font.GothamBold
+title.TextSize = 20
+title.TextColor3 = Color3.fromRGB(240, 240, 245)
+title.Parent = frame
+
+local function makeStatLabel(y)
+	local l = Instance.new("TextLabel")
+	l.Position = UDim2.new(0, 0, 0, y)
+	l.Size = UDim2.new(1, 0, 0, 20)
+	l.BackgroundTransparency = 1
+	l.Text = ""
+	l.Font = Enum.Font.Gotham
+	l.TextSize = 13
+	l.TextColor3 = Color3.fromRGB(150, 150, 165)
+	l.Parent = frame
+	return l
+end
+local stats = makeStatLabel(34)
+local stats2 = makeStatLabel(54)
+stats.Text = "Off"
+
+local button = Instance.new("TextButton")
+button.Position = UDim2.new(0.5, -105, 0, 80)
+button.Size = UDim2.fromOffset(210, 48)
+button.BackgroundColor3 = Color3.fromRGB(70, 70, 85)
+button.AutoButtonColor = false
+button.Text = "OFF"
+button.Font = Enum.Font.GothamBold
+button.TextSize = 20
+button.TextColor3 = Color3.fromRGB(255, 255, 255)
+button.Parent = frame
+Instance.new("UICorner", button).CornerRadius = UDim.new(0, 12)
+
+updateStats = function()
+	if enabled then
+		stats.Text = ("VFX off: %d  |  Anims off: %d"):format(vfxCount, animCount)
+		stats2.Text = ("Bases hidden: %d  |  Brainrots swapped: %d"):format(countKeys(hiddenBases), countKeys(brainrots))
+	else
+		stats.Text = "Off"
+		stats2.Text = ""
+	end
+end
+
+applyOptions = function(changed)
+	if not enabled then return end
+	if not opts.hideEmpty then restoreAllBases() end
+	if not opts.namesOnly then restoreAllBrainrots() end
+	updateStats()
+	task.spawn(basePass, gen)
+	if changed == "namesOnly" and opts.namesOnly then task.spawn(scan, workspace, gen) end
+	if changed == "blockEvents" then
+		if opts.blockEvents then
+			task.spawn(applyEventBlock)
+		else
+			pcall(unblockEvents)
+		end
+	end
+end
+
+local function makeToggle(label, y, key, suffix)
+	local b = Instance.new("TextButton")
+	b.Position = UDim2.new(0.5, -105, 0, y)
+	b.Size = UDim2.fromOffset(210, 34)
+	b.AutoButtonColor = false
+	b.Font = Enum.Font.GothamBold
+	b.TextSize = 14
+	b.TextColor3 = Color3.fromRGB(255, 255, 255)
+	b.Parent = frame
+	Instance.new("UICorner", b).CornerRadius = UDim.new(0, 10)
+	local function refresh()
+		b.Text = ("%s: %s%s"):format(label, opts[key] and "ON" or "OFF", suffix and suffix() or "")
+		b.BackgroundColor3 = opts[key] and Color3.fromRGB(46, 110, 160) or Color3.fromRGB(50, 50, 62)
+	end
+	refresh()
+	toggleRefresh[key] = refresh
+	b.Activated:Connect(function()
+		opts[key] = not opts[key]
+		refresh()
+		applyOptions(key)
+	end)
+end
+makeToggle("Hide empty bases", 138, "hideEmpty")
+makeToggle("Brainrots: names only", 180, "namesOnly")
+makeToggle("Block events", 222, "blockEvents", function()
+	return (opts.blockEvents and eventBlock.err) and " (n/a)" or ""
+end)
+
+-- drag (mouse + touch)
+do
+	local dragging, dragStart, startPos, dragInput
+	frame.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1
+			or input.UserInputType == Enum.UserInputType.Touch then
+			dragging = true
+			dragStart = input.Position
+			startPos = frame.Position
+			input.Changed:Connect(function()
+				if input.UserInputState == Enum.UserInputState.End then
+					dragging = false
+				end
+			end)
+		end
+	end)
+	frame.InputChanged:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseMovement
+			or input.UserInputType == Enum.UserInputType.Touch then
+			dragInput = input
+		end
+	end)
+	UserInputService.InputChanged:Connect(function(input)
+		if dragging and input == dragInput then
+			local d = input.Position - dragStart
+			frame.Position = UDim2.new(
+				startPos.X.Scale, startPos.X.Offset + d.X,
+				startPos.Y.Scale, startPos.Y.Offset + d.Y
+			)
+		end
+	end)
+end
+
+-- show / hide
+local uiOpen = true
+
+local openButton = Instance.new("TextButton")
+openButton.Name = "MyBoosterOpen"
+openButton.Position = UDim2.fromOffset(16, 16)
+openButton.Size = UDim2.fromOffset(44, 44)
+openButton.BackgroundColor3 = Color3.fromRGB(46, 110, 160)
+openButton.AutoButtonColor = false
+openButton.Text = "MB"
+openButton.Font = Enum.Font.GothamBold
+openButton.TextSize = 16
+openButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+openButton.Parent = gui
+Instance.new("UICorner", openButton).CornerRadius = UDim.new(0, 12)
+
+local function setOpen(on)
+	uiOpen = on
+	frame.Visible = on
+	openButton.BackgroundColor3 = on and Color3.fromRGB(46, 110, 160) or Color3.fromRGB(20, 20, 26)
+end
+
+openButton.Activated:Connect(function()
+	setOpen(not uiOpen)
+end)
+
+local hotkeyConn = UserInputService.InputBegan:Connect(function(input, processed)
+	if processed then return end
+	if input.KeyCode == Enum.KeyCode.RightControl then
+		setOpen(not uiOpen)
+	end
+end)
+
+-- master toggle
+local function setEnabled(on)
+	if on == enabled then return end
+	enabled = on
+	gen += 1
+	local myGen = gen
+
+	if on then
+		vfxCount, animCount = 0, 0
+		applyLighting()
+		if opts.blockEvents then task.spawn(applyEventBlock) end
+		for _, root in ipairs({ workspace, Lighting }) do
+			table.insert(watchConns, root.DescendantAdded:Connect(function(d)
+				if enabled then handle(d) end
+			end))
+			task.spawn(scan, root, myGen)
+		end
+		task.spawn(function()
+			while enabled and gen == myGen do
+				basePass(myGen)
+				task.wait(CONFIG.PASS_INTERVAL)
+			end
+		end)
+	else
+		for _, c in ipairs(watchConns) do c:Disconnect() end
+		watchConns = {}
+		for animator, c in pairs(animConns) do
+			c:Disconnect()
+			animConns[animator] = nil
+		end
+		restoreAllBases()
+		restoreAllBrainrots()
+		pcall(unblockEvents)
+		for inst, orig in pairs(saved) do
+			if inst.Parent then
+				pcall(function() inst.Enabled = orig end)
+			end
+		end
+		saved = setmetatable({}, { __mode = "k" })
+		restoreLighting()
+	end
+
+	local goal = on and Color3.fromRGB(46, 160, 90) or Color3.fromRGB(70, 70, 85)
+	TweenService:Create(button, TweenInfo.new(0.15), { BackgroundColor3 = goal }):Play()
+	button.Text = on and "ON" or "OFF"
+	updateStats()
+end
+
+button.Activated:Connect(function()
+	setEnabled(not enabled)
+end)
+
+env.MyBoosterCleanup = function()
+	hotkeyConn:Disconnect()
+	setEnabled(false)
+	gui:Destroy()
+end
